@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16a34a">
+<title>Treino KMZ</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <img src="icon.svg" alt="" class="logo">
+  <div><h1>Treino KMZ</h1><p>Seu treino, seu ritmo. Offline, sem conta.</p></div>
+</header>
+
+<main>
+  <section id="view-hoje" class="view">
+    <div class="card">
+      <h2>Hoje</h2>
+      <p id="hoje-resumo" class="muted"></p>
+      <div class="row">
+        <div class="grow"><label>Água de hoje (ml)<input id="agua-input" type="number" inputmode="numeric" min="0" placeholder="Ex.: 500"></label></div>
+        <button id="agua-add" class="btn primary">Adicionar</button>
+      </div>
+      <div class="bar"><div id="agua-bar"></div></div>
+      <p id="agua-texto" class="muted"></p>
+      <div class="row">
+        <div class="grow"><label>Peso de hoje (kg)<input id="peso-input" type="number" inputmode="decimal" step="0.1" min="0" placeholder="Ex.: 66,0"></label></div>
+        <button id="peso-save" class="btn">Salvar peso</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Começar treino</h2>
+      <div id="start-list"></div>
+    </div>
+    <div id="session-area"></div>
+  </section>
+
+  <section id="view-treinos" class="view hidden">
+    <div class="card">
+      <h2>Treinos sugeridos</h2>
+      <p class="muted">Escolha um objetivo para carregar os treinos A, B, C e D. Depois você pode editar tudo.</p>
+      <div id="goal-list" class="goal-grid"></div>
+      <p class="warn">Treino sugerido não substitui acompanhamento de profissional de educação física. Sentiu dor ou limitação? Adapte, reduza a carga ou pare o exercício.</p>
+    </div>
+    <div class="card">
+      <h2>Meus treinos</h2>
+      <div class="row">
+        <div class="grow"><label>Nome do treino novo<input id="new-workout-name" type="text" placeholder="Ex.: Treino E — braços"></label></div>
+        <button id="new-workout" class="btn primary">Criar o meu</button>
+      </div>
+      <div id="workout-list"></div>
+    </div>
+  </section>
+
+  <section id="view-historico" class="view hidden">
+    <div class="card"><h2>Histórico</h2><div id="history-list"></div></div>
+    <div class="card"><h2>Peso registrado</h2><div id="weight-list"></div></div>
+  </section>
+
+  <section id="view-perfil" class="view hidden">
+    <div class="card">
+      <h2>Perfil</h2>
+      <label>Altura (m)<input id="perfil-altura" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ex.: 1,64"></label>
+      <label>Peso (kg)<input id="perfil-peso" type="number" inputmode="decimal" step="0.1" min="0" placeholder="Ex.: 66"></label>
+      <label>Idade<input id="perfil-idade" type="number" inputmode="numeric" min="0" placeholder="Ex.: 18"></label>
+      <label>Meta de água por dia (ml)<input id="perfil-agua-meta" type="number" inputmode="numeric" min="0" placeholder="2800"></label>
+      <p id="perfil-imc" class="muted"></p>
+      <button id="perfil-save" class="btn primary full">Salvar perfil</button>
+    </div>
+    <div class="card">
+      <h2>Cor do app</h2>
+      <p class="muted">A cor é sua escolha. O app só ajusta o texto para continuar legível.</p>
+      <label>Escolha qualquer cor<input id="cor-input" type="color" value="#16a34a"></label>
+      <button id="cor-reset" class="btn full">Voltar ao verde KMZ</button>
+    </div>
+    <div class="card">
+      <h2>Créditos</h2>
+      <p><strong>Treino KMZ</strong> — KMZ, por Kauã Mazur dos Reis.</p>
+      <p class="muted">Dados ficam só neste aparelho, sem conta e sem servidor. Suporte: kmzsuportt1@gmail.com</p>
+      <p class="muted">O app registra e sugere; não diagnostica nem prescreve.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Navegação">
+  <button data-view="hoje" class="active">Hoje</button>
+  <button data-view="treinos">Treinos</button>
+  <button data-view="historico">Histórico</button>
+  <button data-view="perfil">Perfil</button>
+</nav>
+
+<script src="cordova.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="com.kmz.treino" version="0.1.0" android-versionCode="10000" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+    <name>Treino KMZ</name>
+    <description>Treinos sugeridos A-D por objetivo ou treino próprio, registro rápido de séries, carga, descanso, água e peso. Offline, sem conta.</description>
+    <author email="kmzsuportt1@gmail.com">Kauã Mazur dos Reis (KMZ)</author>
+    <content src="index.html" />
+    <preference name="BackgroundColor" value="0xff14532d" />
+    <preference name="AndroidWindowSplashScreenBackground" value="#14532d" />
+    <preference name="AndroidWindowSplashScreenAnimationDuration" value="0" />
+    <preference name="SplashScreenDelay" value="0" />
+    <preference name="FadeSplashScreen" value="false" />
+    <preference name="AutoHideSplashScreen" value="true" />
+    <icon src="www/icon.svg" />
+    <platform name="android">
+        <preference name="AndroidWindowSplashScreenAnimatedIcon" value="www/icon.svg" />
+        <icon density="ldpi" src="res/android/icon-36-ldpi.png" />
+        <icon density="mdpi" src="res/android/icon-48-mdpi.png" />
+        <icon density="hdpi" src="res/android/icon-72-hdpi.png" />
+        <icon density="xhdpi" src="res/android/icon-96-xhdpi.png" />
+        <icon density="xxhdpi" src="res/android/icon-144-xxhdpi.png" />
+        <icon density="xxxhdpi" src="res/android/icon-192-xxxhdpi.png" />
+    </platform>
+</widget>

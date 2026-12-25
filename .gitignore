@@ -1,0 +1,8 @@
+node_modules/
+platforms/
+plugins/
+*.apk
+*.aab
+build.json
+*.p12
+res/android/icon-*.png

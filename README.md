@@ -1,0 +1,35 @@
+# Treino KMZ
+
+App Android de treino da KMZ (pacote `com.kmz.treino`), em preparação para
+testes. Lançamento alvo: Android 10/01/2027.
+
+- Perfil com altura, peso e idade
+- Treinos sugeridos editáveis A, B, C e D por objetivo: emagrecer, massa
+  muscular, condicionamento físico e hipertrofia
+- Opção de criar o próprio treino
+- Registro rápido durante o treino: séries, repetições, carga, descanso real
+  (timer), problema/incômodo e observação por exercício
+- Histórico de sessões, água do dia e peso
+- Cor do app de escolha livre do usuário, com contraste legível garantido
+- Offline, sem conta: dados ficam só no aparelho
+
+Treino sugerido não substitui acompanhamento de profissional de educação
+física. Dor ou limitação: adapte, reduza a carga ou pare o exercício.
+
+## Desenvolvimento
+
+Stack leve Cordova (mesma base do KMZ Secure/EletroNIC), sem plugins e sem
+splash do Cordova. Ícone próprio em `res/android/icon.svg`; os PNGs por
+densidade são gerados no build.
+
+```bash
+npm test
+npm run check
+```
+
+Build Android assinado de teste: workflow preparado fora de
+`.github/workflows/` (entrega pelo navegador), hospedado em repositório KMZ
+que já guarda os secrets de assinatura; gera só artifact, sem release pública
+nesta etapa. Detalhes em `docs/build.md`.
+
+Suporte: kmzsuportt1@gmail.com · Licença proprietária KMZ (ver `LICENSE`).
