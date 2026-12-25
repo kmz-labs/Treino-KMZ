@@ -1,6 +1,12 @@
 'use strict';
 const T = window.TreinoKMZ;
 const KEY = 'treino-kmz-v1';
+const SESSION_KEY = 'treino-kmz-session-v1';
+let saveWarned = false;
+function warnSave() {
+  if (saveWarned) return; saveWarned = true;
+  alert('Não consegui salvar neste aparelho (armazenamento cheio ou bloqueado). O que você fez agora pode não ficar guardado.');
+}
 const today = () => T.localDateKey(new Date());
 let state = load();
 let session = null;
@@ -13,7 +19,20 @@ function load() {
   } catch (e) { /* storage corrompido/sem acesso: começa limpo, sem travar */ }
   return T.defaultState();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { warnSave(); } }
+function saveSession() {
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch (e) { warnSave(); }
+}
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (raw) return T.normalizeSession(JSON.parse(raw));
+  } catch (e) { /* sessão corrompida: ignora, sem travar */ }
+  return null;
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -26,8 +45,8 @@ function applyAppearance() {
   root.setProperty('--accent', th.accent);
   root.setProperty('--on-accent', th.onAccent);
   root.setProperty('--accent-text', th.accentText);
-  document.querySelector('meta[name=theme-color]')
-    .setAttribute('content', mode === 'escuro' ? '#0b120d' : '#12241a');
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', mode === 'escuro' ? '#0b120d' : '#12241a');
   $('cor-input').value = th.accent;
   document.querySelectorAll('[data-mode]').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
@@ -52,7 +71,7 @@ function renderHoje() {
   $('agua-texto').textContent = agua + ' ml de ' + meta + ' ml';
   const last = state.history[0];
   $('hoje-resumo').textContent = last
-    ? 'Último treino: ' + last.nome + ' em ' + last.data + ' (' + last.exercises.length + ' exercícios).'
+    ? 'Último treino: ' + (last.nome || 'Treino') + ' em ' + (last.data || '') + ' (' + last.exercises.length + ' exercícios).'
     : 'Nenhum treino registrado ainda. Escolha um objetivo em Treinos ou crie o seu.';
   $('start-list').innerHTML = state.workouts.length
     ? state.workouts.map((w, i) =>
@@ -93,12 +112,23 @@ function renderWorkouts() {
     '<div class="row"><button class="btn grow" data-add-ex="' + wi + '">+ Exercício</button>' +
     '<button class="btn danger" data-del-w="' + wi + '">Apagar treino</button></div></div>').join('')
     || '<p class="muted">Nenhum treino criado ainda.</p>';
-  document.querySelectorAll('#workout-list input[data-f]').forEach(inp =>
-    inp.addEventListener('change', () => {
-      const e = state.workouts[Number(inp.dataset.w)].exercises[Number(inp.dataset.e)];
-      e[inp.dataset.f] = inp.dataset.f === 'nome' || inp.dataset.f === 'reps' ? inp.value : Number(inp.value) || 0;
-      save();
-    }));
+  document.querySelectorAll('#workout-list input[data-f]').forEach(inp => {
+    const apply = final => {
+      const w = state.workouts[Number(inp.dataset.w)];
+      const e = w && w.exercises[Number(inp.dataset.e)];
+      if (!e) return;
+      const f = inp.dataset.f;
+      if (f === 'nome') e.nome = final && !inp.value.trim() ? 'Exercício' : inp.value.slice(0, 80);
+      else if (f === 'reps') e.reps = inp.value.slice(0, 20) || '10';
+      else if (f === 'series') e.series = Math.min(50, Math.max(1, Math.round(Number(inp.value) || 1)));
+      else if (f === 'descanso') e.descanso = Math.min(3600, Math.max(0, Math.round(Number(inp.value) || 0)));
+      else if (f === 'carga') e.carga = inp.value === '' ? '' : Math.min(1000, Math.max(0, Number(String(inp.value).replace(',', '.')) || 0));
+      if (final) inp.value = e[f];
+      save(); renderHoje();
+    };
+    inp.addEventListener('input', () => apply(false)); // digitar já salva: re-render não perde
+    inp.addEventListener('change', () => apply(true));
+  });
   document.querySelectorAll('[data-add-ex]').forEach(b => b.addEventListener('click', () => {
     state.workouts[Number(b.dataset.addEx)].exercises.push({ nome: 'Novo exercício', series: 3, reps: '10', carga: '', descanso: 60 });
     save(); renderAll();
@@ -120,10 +150,15 @@ function startSession(wi) {
   if (session && !confirm('Já há um treino em andamento. Começar outro e descartar o atual sem salvar?')) return;
   stopTimer(true);
   session = { nome: w.nome, data: today(), startedAt: Date.now(),
-    exercises: w.exercises.map(e => ({ nome: e.nome, descansoAlvo: Number(e.descanso) || 0,
+    workoutId: w.id || '', objetivo: w.objetivo || '', currentEx: 0,
+    exercises: w.exercises.map(e => ({ nome: e.nome, repsAlvo: String(e.reps || ''),
+      descansoAlvo: Math.min(3600, Math.max(0, Number(e.descanso) || 0)),
       descansoReal: null, problema: '', observacao: '',
-      sets: Array.from({ length: Math.max(1, Number(e.series) || 1) },
-        () => ({ reps: parseInt(e.reps, 10) || '', carga: e.carga || '', done: false })) })) };
+      sets: Array.from({ length: Math.min(50, Math.max(1, Math.round(Number(e.series) || 1))) },
+        // '40s'/'15 min'/'10 cada' não viram reps 40/15/10: campo fica livre, alvo aparece
+        () => ({ reps: /^\d+(-\d+)?$/.test(String(e.reps).trim()) ? parseInt(e.reps, 10) : '',
+                 carga: e.carga || '', done: false })) })) };
+  saveSession();
   renderSession();
   $('session-area').scrollIntoView({ behavior: 'smooth' });
 }
@@ -146,13 +181,14 @@ function renderSession() {
   const area = $('session-area');
   if (!session) { area.innerHTML = ''; return; }
   area.innerHTML = '<div class="card"><h2>' + esc(session.nome) + ' — em andamento</h2>' +
-    '<div class="timer" id="timer-display">00:00</div>' +
+    '<div class="timer" id="timer-display" role="timer" aria-label="Tempo de descanso">00:00</div>' +
     '<div class="row"><button class="btn grow" id="timer-start">Iniciar descanso</button>' +
     '<button class="btn grow" id="timer-stop">Encerrar descanso</button></div>' +
     '<p class="muted" id="timer-info">Marque a série feita e inicie o descanso; ao encerrar, o tempo real fica registrado no exercício.</p>' +
     session.exercises.map((e, ei) =>
       '<div class="session-ex"><strong>' + esc(e.nome) + '</strong>' +
-      ' <span class="muted">descanso alvo ' + e.descansoAlvo + 's' +
+      ' <span class="muted">' + (e.repsAlvo ? 'alvo ' + e.sets.length + '×' + esc(e.repsAlvo) + ' · ' : '') +
+      'descanso alvo ' + e.descansoAlvo + 's' +
       (e.descansoReal != null ? ' · último real ' + e.descansoReal + 's' : '') + '</span>' +
       e.sets.map((s, si) =>
         '<div class="set-row"><input class="done" type="checkbox" data-set="' + ei + ':' + si + '"' + (s.done ? ' checked' : '') + ' aria-label="Série feita">' +
@@ -171,29 +207,36 @@ function renderSession() {
   document.querySelectorAll('[data-add-set]').forEach(b => b.addEventListener('click', () => {
     collectSessionInputs();
     const e = session.exercises[Number(b.dataset.addSet)];
+    if (!e) return;
+    session.currentEx = Number(b.dataset.addSet);
     const last = e.sets[e.sets.length - 1] || { reps: '', carga: '' };
     e.sets.push({ reps: last.reps, carga: last.carga, done: false });
+    saveSession();
     renderSession();
   }));
+  const touch = ei => { session.currentEx = ei; saveSession(); };
   bind('data-set', el => { const [ei, si] = el.dataset.set.split(':').map(Number);
-    session.exercises[ei].sets[si].done = el.checked; session.currentEx = ei; });
+    if (session.exercises[ei]?.sets[si]) { session.exercises[ei].sets[si].done = el.checked; touch(ei); } });
   bind('data-reps', el => { const [ei, si] = el.dataset.reps.split(':').map(Number);
-    session.exercises[ei].sets[si].reps = Number(el.value) || ''; });
+    if (session.exercises[ei]?.sets[si]) { session.exercises[ei].sets[si].reps = Number(el.value) || ''; touch(ei); } });
   bind('data-carga', el => { const [ei, si] = el.dataset.carga.split(':').map(Number);
-    session.exercises[ei].sets[si].carga = Number(el.value) || ''; });
-  bind('data-problema', el => { session.exercises[Number(el.dataset.problema)].problema = el.value; });
-  bind('data-obs', el => { session.exercises[Number(el.dataset.obs)].observacao = el.value; });
+    if (session.exercises[ei]?.sets[si]) { session.exercises[ei].sets[si].carga = Number(String(el.value).replace(',', '.')) || ''; touch(ei); } });
+  bind('data-problema', el => { const ei = Number(el.dataset.problema);
+    if (session.exercises[ei]) { session.exercises[ei].problema = el.value; touch(ei); } });
+  bind('data-obs', el => { const ei = Number(el.dataset.obs);
+    if (session.exercises[ei]) { session.exercises[ei].observacao = el.value; touch(ei); } });
   $('timer-start').addEventListener('click', startTimer);
   $('timer-stop').addEventListener('click', () => stopTimer(false)); // evento do clique não pode virar 'silent'
   $('session-finish').addEventListener('click', finishSession);
   $('session-cancel').addEventListener('click', () => {
-    if (confirm('Cancelar o treino sem salvar?')) { stopTimer(true); session = null; renderSession(); }
+    if (confirm('Cancelar o treino sem salvar?')) { stopTimer(true); session = null; saveSession(); renderSession(); }
   });
 }
 
 function fmt(sec) { return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); }
 function startTimer() {
-  stopTimer(true);
+  if (timer) stopTimer(false); // reiniciar não joga fora o descanso anterior
+  if (!session) return;
   const t0 = Date.now();
   timer = setInterval(() => {
     const el = $('timer-display'); if (!el) return stopTimer(true);
@@ -201,19 +244,30 @@ function startTimer() {
     el.textContent = fmt(sec);
     const alvo = session && session.exercises[session.currentEx || 0]
       ? session.exercises[session.currentEx || 0].descansoAlvo : 0;
-    if (alvo && sec >= alvo && !timer.vibrated) { timer.vibrated = true; if (navigator.vibrate) navigator.vibrate(200); }
+    if (alvo && sec >= alvo && !timer.vibrated) {
+      timer.vibrated = true;
+      if (navigator.vibrate) navigator.vibrate(200);
+      const info = $('timer-info');
+      if (info) info.textContent = 'Descanso alvo atingido (' + alvo + 's). Encerre para registrar o tempo real.';
+    }
   }, 250);
   timer.t0 = t0;
 }
 function stopTimer(silent) {
   if (!timer) return;
-  const sec = Math.floor((Date.now() - timer.t0) / 1000);
+  const sec = Math.min(3600, Math.floor((Date.now() - timer.t0) / 1000));
   clearInterval(timer); timer = null;
   if (!silent && session) {
     collectSessionInputs();
     const e = session.exercises[session.currentEx || 0];
-    if (e) { e.descansoReal = sec; renderSession();
-      $('timer-info').textContent = 'Descanso real registrado em ' + e.nome + ': ' + sec + 's (alvo ' + e.descansoAlvo + 's).'; }
+    if (e && sec >= 1) { // toque acidental <1s não apaga o descanso já registrado
+      e.descansoReal = sec; saveSession(); renderSession();
+      const info = $('timer-info');
+      if (info) info.textContent = 'Descanso real registrado em ' + e.nome + ': ' + sec + 's (alvo ' + e.descansoAlvo + 's).';
+    } else if (e) {
+      const info = $('timer-info');
+      if (info) info.textContent = 'Descanso curto demais para registrar; o anterior continua guardado.';
+    }
   }
 }
 function finishSession() {
@@ -221,32 +275,59 @@ function finishSession() {
   collectSessionInputs();
   const feitas = session.exercises.reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
   if (!feitas && !confirm('Nenhuma série marcada como feita. Salvar mesmo assim no histórico?')) return;
-  stopTimer(true);
+  if (timer) { // finalizar durante o descanso registra o tempo real, não descarta
+    const sec = Math.min(3600, Math.floor((Date.now() - timer.t0) / 1000));
+    clearInterval(timer); timer = null;
+    const e = session.exercises[session.currentEx || 0];
+    if (e && sec >= 1) e.descansoReal = sec;
+  }
   session.duracaoMin = Math.max(1, Math.round((Date.now() - session.startedAt) / 60000));
   session.volume = T.sessionVolume(session);
   delete session.startedAt; delete session.currentEx;
   state.history.unshift(session);
-  session = null; save(); renderAll();
+  session = null; saveSession(); save(); renderAll(); renderSession();
   alert('Treino salvo no histórico. Bom trabalho!');
 }
 
 function renderHistory() {
   $('history-list').innerHTML = state.history.length ? state.history.map((h, i) => {
-    const prev = state.history.slice(i + 1).find(x => x.nome === h.nome);
+    const prev = state.history.slice(i + 1).find(x =>
+      h.workoutId && x.workoutId ? x.workoutId === h.workoutId : x.nome === h.nome);
     const vol = h.volume ?? T.sessionVolume(h);
     const cmp = prev ? ' · volume ' + vol + ' kg (anterior ' + (prev.volume ?? T.sessionVolume(prev)) + ' kg)' : ' · volume ' + vol + ' kg';
     return '<div class="history-item"><strong>' + esc(h.nome) + '</strong> — ' + esc(h.data) +
       ' · ' + (h.duracaoMin || '?') + ' min' + cmp + '<br><span class="muted">' +
-      h.exercises.map(e => esc(e.nome) + ': ' + e.sets.filter(s => s.done).length + '/' + e.sets.length + ' séries' +
-        (e.problema ? ' ⚠ ' + esc(e.problema) : '')).join(' · ') + '</span></div>';
+      h.exercises.map(e => {
+        const pe = prev && prev.exercises.find(x => x.nome === e.nome);
+        const antes = pe ? pe.sets.filter(x => x.done && Number(x.carga) > 0)
+          .reduce((m, x) => Math.max(m, Number(x.carga)), 0) : 0;
+        return esc(e.nome) + ': ' + e.sets.filter(x => x.done).length + '/' + e.sets.length + ' séries' +
+        (antes ? ' · maior carga anterior ' + antes + ' kg' : '') +
+        (e.descansoReal != null ? ' · descanso real ' + e.descansoReal + 's' : '') +
+        (e.problema ? ' ⚠ ' + esc(e.problema) : '') +
+        (e.observacao ? ' · “' + esc(e.observacao) + '”' : ''); }).join('<br>') +
+      '</span><br><button type="button" class="btn danger" data-del-hist="' + i + '">Apagar esta sessão</button></div>';
   }).join('') : '<p class="muted">Nenhuma sessão ainda.</p>';
+  document.querySelectorAll('[data-del-hist]').forEach(b => b.addEventListener('click', () => {
+    if (confirm('Apagar esta sessão do histórico? Não tem desfazer.')) {
+      state.history.splice(Number(b.dataset.delHist), 1); save(); renderAll();
+    }
+  }));
   const pesos = Object.entries(state.weights).sort().reverse();
   $('weight-list').innerHTML = pesos.length
-    ? pesos.map(([d, p]) => '<div class="history-item">' + esc(d) + ' — <strong>' + esc(p) + ' kg</strong></div>').join('')
+    ? pesos.map(([d, p]) => '<div class="history-item">' + esc(d) + ' — <strong>' + esc(p) + ' kg</strong> ' +
+        '<button type="button" class="icon-btn" data-del-weight="' + esc(d) + '" aria-label="Apagar peso de ' + esc(d) + '">✕</button></div>').join('')
     : '<p class="muted">Nenhum peso registrado.</p>';
+  document.querySelectorAll('[data-del-weight]').forEach(b => b.addEventListener('click', () => {
+    if (confirm('Apagar o peso de ' + b.dataset.delWeight + '?')) {
+      delete state.weights[b.dataset.delWeight]; save(); renderAll();
+    }
+  }));
 }
 
+let profileDirty = false;
 function renderProfile() {
+  if (profileDirty) return; // edição não salva não some ao salvar água/peso/treino
   $('perfil-altura').value = state.profile.altura;
   $('perfil-peso').value = state.profile.peso;
   $('perfil-idade').value = state.profile.idade;
@@ -265,8 +346,8 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
 }));
 $('agua-add').addEventListener('click', () => {
   const v = Math.round(Number($('agua-input').value));
-  if (!v || v < 0 || v > 10000) { alert('Informe a água em ml, entre 1 e 10000.'); return; }
-  state.water[today()] = (state.water[today()] || 0) + v;
+  if (!v || v < -10000 || v > 10000) { alert('Informe a água em ml (ex.: 500). Para corrigir um lançamento errado, use negativo (ex.: -500).'); return; }
+  state.water[today()] = Math.max(0, (state.water[today()] || 0) + v);
   $('agua-input').value = ''; save(); renderHoje();
 });
 $('peso-save').addEventListener('click', () => {
@@ -276,8 +357,8 @@ $('peso-save').addEventListener('click', () => {
   $('peso-input').value = ''; save(); renderAll();
 });
 $('new-workout').addEventListener('click', () => {
-  const nome = $('new-workout-name').value.trim() || 'Meu treino';
-  state.workouts.push({ id: 'w-' + Date.now(), nome, objetivo: 'proprio',
+  const nome = $('new-workout-name').value.trim().slice(0, 80) || 'Meu treino';
+  state.workouts.push({ id: 'w-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8), nome, objetivo: 'proprio',
     exercises: [{ nome: 'Novo exercício', series: 3, reps: '10', carga: '', descanso: 60 }] });
   $('new-workout-name').value = ''; save(); renderAll();
 });
@@ -285,11 +366,16 @@ $('perfil-save').addEventListener('click', () => {
   let altura = Number(String($('perfil-altura').value).replace(',', '.')) || '';
   if (altura > 3) altura = altura / 100; // digitou em cm (ex.: 164)
   const peso = Number(String($('perfil-peso').value).replace(',', '.')) || '';
-  const idade = Number($('perfil-idade').value) || '';
+  const idadeRaw = Number($('perfil-idade').value);
+  const idade = idadeRaw ? Math.round(idadeRaw) : '';
+  const aguaMeta = $('perfil-agua-meta').value === '' ? 2800 : Number($('perfil-agua-meta').value);
   if ((altura && (altura < 0.5 || altura > 2.6)) || (peso && (peso < 20 || peso > 400)) ||
-      (idade && (idade < 5 || idade > 120))) { alert('Confira altura, peso e idade: algum valor parece errado.'); return; }
-  state.profile = { altura, peso, idade,
-    aguaMeta: Math.min(10000, Math.max(500, Number($('perfil-agua-meta').value) || 2800)) };
+      (idade && (idade < 5 || idade > 120)) || !(aguaMeta >= 500 && aguaMeta <= 10000)) {
+    alert('Confira altura, peso, idade e meta de água (500 a 10000 ml): algum valor parece errado.'); return;
+  }
+  state.profile = { altura, peso, idade, aguaMeta };
+  if (peso) state.weights[today()] = peso; // peso do perfil também é o registro de hoje
+  profileDirty = false;
   save(); renderAll(); alert('Perfil salvo neste aparelho.');
 });
 $('cor-input').addEventListener('input', e => { state.color = e.target.value; applyAppearance(); save(); });
@@ -308,6 +394,11 @@ if (window.matchMedia) {
   else if (mq.addListener) mq.addListener(onSys);
 }
 
+['perfil-altura', 'perfil-peso', 'perfil-idade', 'perfil-agua-meta'].forEach(id =>
+  $(id).addEventListener('input', () => { profileDirty = true; }));
+
 renderSwatches();
 applyAppearance();
 renderAll();
+session = loadSession(); // treino em andamento sobrevive a fechar o app
+if (session) renderSession();

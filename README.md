@@ -9,7 +9,8 @@ testes. Lançamento alvo: Android 10/01/2027.
 - Opção de criar o próprio treino
 - Registro rápido durante o treino: séries, repetições, carga, descanso real
   (timer), problema/incômodo e observação por exercício
-- Histórico de sessões, água do dia e peso
+- Histórico de sessões (com observação e descanso real), água do dia e peso
+- Treino em andamento sobrevive a fechar o app e é restaurado ao reabrir
 - Aparência do usuário: modo claro, escuro ou sistema, cores prontas e cor
   livre, com contraste legível garantido nos dois modos
 - Offline, sem conta: dados ficam só no aparelho

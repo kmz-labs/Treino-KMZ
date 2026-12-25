@@ -76,3 +76,61 @@ test('estado antigo/corrompido é normalizado sem travar', () => {
   assert.equal(T.normalizeState({ mode: 'escuro', color: 'lixo' }).mode, 'escuro');
   assert.equal(T.normalizeState({ mode: 'escuro', color: 'lixo' }).color, '#16a34a');
 });
+
+test('contraste >= 4.5 para qualquer cor livre, claro e escuro', () => {
+  // grade completa 17^3 + pseudo-aleatórias determinísticas
+  const cores = [];
+  for (let r = 0; r < 256; r += 17) for (let g = 0; g < 256; g += 17)
+    for (let b = 0; b < 256; b += 17)
+      cores.push('#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join(''));
+  let seed = 42;
+  for (let i = 0; i < 2000; i++) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    cores.push('#' + (seed % 0x1000000).toString(16).padStart(6, '0'));
+  }
+  for (const hex of cores) for (const mode of ['claro', 'escuro']) {
+    const th = T.themeFor(hex, mode);
+    assert.ok(T.contrastRatio(th.accent, th.onAccent) >= 4.5, hex + ' ' + mode + ' onAccent');
+    const piorSuperficie = mode === 'escuro' ? '#222823' : '#f7f9f7';
+    assert.ok(T.contrastRatio(th.accentText, piorSuperficie) >= 4.5, hex + ' ' + mode + ' accentText');
+  }
+});
+
+test('estado profundamente corrompido não derruba render nem cálculos', () => {
+  const s = T.normalizeState({
+    profile: { altura: 164, peso: -5, idade: 999, aguaMeta: 1e9 },
+    workouts: [{ nome: 5, exercises: [null, 'x', { nome: 'Ok', series: 999999, descanso: -9, carga: -3, reps: {} }] }],
+    history: [{ nome: 'A', volume: 'lixo', exercises: [null, { nome: 'E', sets: [null, { reps: Infinity, carga: 10, done: true }, { reps: -5, carga: 10, done: true }] }] }, null],
+    water: { '2026-12-25': 'abc', '2026-12-24': -500, lixo: 100 },
+    weights: { '2026-12-25': { x: 1 }, '2026-12-24': 66 }
+  });
+  assert.equal(s.profile.altura, 1.64);
+  assert.equal(s.profile.peso, ''); assert.equal(s.profile.idade, '');
+  assert.equal(s.profile.aguaMeta, 10000);
+  assert.equal(s.workouts[0].exercises.length, 1);
+  assert.equal(s.workouts[0].exercises[0].series, 50);
+  assert.equal(s.workouts[0].exercises[0].descanso, 0);
+  assert.equal(s.history.length, 1);
+  assert.equal(s.history[0].volume, null);
+  assert.equal(T.sessionVolume(s.history[0]), 0);
+  assert.deepEqual(s.water, { '2026-12-24': 0 });
+  assert.deepEqual(s.weights, { '2026-12-24': 66 });
+  assert.equal(T.sessionVolume({ exercises: [null, { sets: null }] }), 0);
+  assert.equal(T.imc(-66, 1.64), null);
+  assert.equal(T.imc(66, 164), 24.5);
+  assert.deepEqual(T.cloneWorkouts('constructor'), []);
+  assert.deepEqual(T.cloneWorkouts('__proto__'), []);
+  assert.equal(T.normalizeState({ color: '#AbC' }).color, '#aabbcc');
+});
+
+test('sessão em andamento é restaurável e corrompida é ignorada', () => {
+  const s = T.normalizeSession({ nome: 'Treino A', workoutId: 'w-massa-A', startedAt: 123,
+    currentEx: 99, exercises: [{ nome: 'Supino', repsAlvo: '8-10', descansoReal: 75,
+      observacao: 'foi bem', sets: [{ reps: 8, carga: 40, done: true }] }] });
+  assert.equal(s.currentEx, 0);
+  assert.equal(s.exercises[0].descansoReal, 75);
+  assert.equal(s.exercises[0].observacao, 'foi bem');
+  assert.equal(T.normalizeSession(null), null);
+  assert.equal(T.normalizeSession({ exercises: [null] }), null);
+  assert.equal(T.normalizeSession('lixo'), null);
+});

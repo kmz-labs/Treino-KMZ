@@ -29,16 +29,18 @@
       D: [ex('Desenvolvimento barra ou halteres',4,'6-8',120),ex('Elevação lateral',4,'12-15',60),ex('Crucifixo inverso',3,'12-15',60),ex('Encolhimento',3,'10-12',60),ex('Abdominal com carga',3,'12',60)] } }
   };
   function cloneWorkouts(goalKey) {
-    const g = GOALS[goalKey]; if (!g) return [];
+    if (!Object.prototype.hasOwnProperty.call(GOALS, goalKey)) return [];
+    const g = GOALS[goalKey];
     return Object.entries(g.days).map(([day, exercises]) => ({
       id: 'w-' + goalKey + '-' + day, nome: 'Treino ' + day, objetivo: goalKey,
       exercises: exercises.map(e => ({ ...e }))
     }));
   }
   function hexToRgb(hex) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
     if (!m) return null;
-    const n = parseInt(m[1], 16);
+    const full = m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1];
+    const n = parseInt(full, 16);
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
   function luminance({ r, g, b }) {
@@ -70,8 +72,8 @@
   function themeFor(hex, mode) {
     const rgb = hexToRgb(hex) || { r: 22, g: 163, b: 74 };
     const norm = toHex(rgb);
-    const onAccent = contrastRatio(norm, '#ffffff') >= contrastRatio(norm, '#111111') ? '#ffffff' : '#111111';
-    const bg = mode === 'escuro' ? '#161a17' : '#ffffff';
+    const onAccent = contrastRatio(norm, '#ffffff') >= contrastRatio(norm, '#000000') ? '#ffffff' : '#000000';
+    const bg = mode === 'escuro' ? '#222823' : '#f7f9f7'; // pior superfície real (card/surface)
     let text = norm, guard = 0;
     const cur = { ...rgb };
     while (contrastRatio(text, bg) < 4.5 && guard++ < 60) {
@@ -94,33 +96,106 @@
     return { profile: { altura: '', peso: '', idade: '', aguaMeta: 2800 },
       color: '#16a34a', mode: 'sistema', workouts: [], history: [], water: {}, weights: {} };
   }
-  // Estado salvo antigo/corrompido nunca pode derrubar o app.
+  // Estado salvo antigo/corrompido nunca pode derrubar o app: sanitiza fundo.
+  const isObj = v => !!(v && typeof v === 'object' && !Array.isArray(v));
+  const str = (v, max, fb) => (typeof v === 'string' && v.trim()) ? v.slice(0, max) : fb;
+  const clampNum = (v, min, max, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fb;
+  };
+  const dateKeyOk = k => /^\d{4}-\d{2}-\d{2}$/.test(k);
+  function cleanExercise(e) {
+    if (!isObj(e)) return null;
+    return { nome: str(e.nome, 80, 'Exercício'),
+      series: Math.round(clampNum(e.series, 1, 50, 3)),
+      reps: str(typeof e.reps === 'string' || typeof e.reps === 'number' ? String(e.reps) : '', 20, '10'),
+      carga: e.carga === '' || e.carga == null ? '' : clampNum(e.carga, 0, 1000, ''),
+      descanso: Math.round(clampNum(e.descanso, 0, 3600, 60)) };
+  }
+  function cleanSessionExercise(e) {
+    if (!isObj(e)) return null;
+    const sets = (Array.isArray(e.sets) ? e.sets : []).filter(isObj).slice(0, 100).map(x => ({
+      reps: x.reps === '' || x.reps == null ? '' : clampNum(x.reps, 0, 10000, ''),
+      carga: x.carga === '' || x.carga == null ? '' : clampNum(x.carga, 0, 1000, ''),
+      done: !!x.done }));
+    return { nome: str(e.nome, 80, 'Exercício'),
+      repsAlvo: str(typeof e.repsAlvo === 'string' || typeof e.repsAlvo === 'number' ? String(e.repsAlvo) : '', 20, ''),
+      descansoAlvo: Math.round(clampNum(e.descansoAlvo, 0, 3600, 0)),
+      descansoReal: e.descansoReal == null ? null : Math.round(clampNum(e.descansoReal, 0, 3600, 0)),
+      problema: typeof e.problema === 'string' ? e.problema.slice(0, 500) : '',
+      observacao: typeof e.observacao === 'string' ? e.observacao.slice(0, 500) : '',
+      sets };
+  }
+  function cleanHistoryEntry(h) {
+    if (!isObj(h) || !Array.isArray(h.exercises)) return null;
+    const exercises = h.exercises.map(cleanSessionExercise).filter(Boolean);
+    return { nome: str(h.nome, 80, 'Treino'), data: str(h.data, 20, ''),
+      workoutId: str(h.workoutId, 80, ''), objetivo: str(h.objetivo, 40, ''),
+      duracaoMin: Math.round(clampNum(h.duracaoMin, 0, 100000, 0)) || '',
+      volume: Number.isFinite(Number(h.volume)) && h.volume !== null && h.volume !== '' ? clampNum(h.volume, 0, 1e9, 0) : null,
+      exercises };
+  }
+  // Sessão em andamento restaurada após fechar/kill do app.
+  function normalizeSession(raw) {
+    if (!isObj(raw) || !Array.isArray(raw.exercises)) return null;
+    const exercises = raw.exercises.map(cleanSessionExercise).filter(Boolean);
+    if (!exercises.length) return null;
+    const startedAt = Number(raw.startedAt);
+    return { nome: str(raw.nome, 80, 'Treino'), data: str(raw.data, 20, localDateKey()),
+      workoutId: str(raw.workoutId, 80, ''), objetivo: str(raw.objetivo, 40, ''),
+      startedAt: Number.isFinite(startedAt) && startedAt > 0 ? startedAt : Date.now(),
+      currentEx: Math.round(clampNum(raw.currentEx, 0, exercises.length - 1, 0)),
+      exercises };
+  }
   function normalizeState(raw) {
     const base = defaultState();
-    if (!raw || typeof raw !== 'object') return base;
-    const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
-    const arr = v => Array.isArray(v) ? v : [];
-    const profile = { ...base.profile, ...obj(raw.profile) };
-    if (!(Number(profile.aguaMeta) > 0)) profile.aguaMeta = 2800;
+    if (!isObj(raw)) return base;
+    const p = isObj(raw.profile) ? raw.profile : {};
+    let altura = Number(p.altura);
+    if (altura > 3) altura = altura / 100; // salvo em cm
+    const profile = {
+      altura: altura >= 0.5 && altura <= 2.6 ? altura : '',
+      peso: Number(p.peso) >= 20 && Number(p.peso) <= 400 ? Number(p.peso) : '',
+      idade: Number(p.idade) >= 5 && Number(p.idade) <= 120 ? Math.round(Number(p.idade)) : '',
+      aguaMeta: Number(p.aguaMeta) > 0 ? clampNum(p.aguaMeta, 500, 10000, 2800) : 2800 };
+    const water = {}, weights = {};
+    if (isObj(raw.water)) for (const [k, v] of Object.entries(raw.water))
+      if (dateKeyOk(k) && Number.isFinite(Number(v))) water[k] = clampNum(v, 0, 30000, 0);
+    if (isObj(raw.weights)) for (const [k, v] of Object.entries(raw.weights))
+      if (dateKeyOk(k) && Number(v) >= 20 && Number(v) <= 400) weights[k] = Number(v);
+    const rgb = hexToRgb(raw.color);
     return {
       profile,
-      color: hexToRgb(raw.color) ? raw.color : base.color,
+      color: rgb ? toHex(rgb) : base.color,
       mode: MODES.includes(raw.mode) ? raw.mode : 'sistema',
-      workouts: arr(raw.workouts).filter(w => w && Array.isArray(w.exercises)),
-      history: arr(raw.history).filter(h => h && Array.isArray(h.exercises)),
-      water: obj(raw.water), weights: obj(raw.weights)
+      workouts: (Array.isArray(raw.workouts) ? raw.workouts : []).filter(isObj)
+        .filter(w => Array.isArray(w.exercises)).slice(0, 200).map((w, i) => ({
+          id: str(w.id, 80, 'w-' + i), nome: str(w.nome, 80, 'Treino'),
+          objetivo: str(w.objetivo, 40, ''),
+          exercises: w.exercises.map(cleanExercise).filter(Boolean).slice(0, 100) })),
+      history: (Array.isArray(raw.history) ? raw.history : [])
+        .map(cleanHistoryEntry).filter(Boolean).slice(0, 2000),
+      water, weights
     };
   }
   function sessionVolume(session) {
     let total = 0;
-    for (const e of (session && session.exercises) || [])
-      for (const s of e.sets || []) if (s.done) total += (Number(s.reps) || 0) * (Number(s.carga) || 0);
-    return total;
+    for (const e of (session && Array.isArray(session.exercises) ? session.exercises : [])) {
+      if (!e || !Array.isArray(e.sets)) continue;
+      for (const s of e.sets) {
+        if (!s || !s.done) continue;
+        const reps = Number(s.reps), carga = Number(s.carga);
+        if (Number.isFinite(reps) && Number.isFinite(carga) && reps > 0 && carga > 0)
+          total += reps * carga;
+      }
+    }
+    return Math.round(total * 10) / 10;
   }
   function imc(pesoKg, alturaM) {
-    const p = Number(pesoKg), a = Number(alturaM);
-    if (!p || !a) return null;
+    const p = Number(pesoKg); let a = Number(alturaM);
+    if (a > 3) a = a / 100; // cm
+    if (!(p >= 20 && p <= 400) || !(a >= 0.5 && a <= 2.6)) return null;
     return Math.round((p / (a * a)) * 10) / 10;
   }
-  return { GOALS, PRESETS, MODES, resolveMode, cloneWorkouts, hexToRgb, contrastRatio, themeFor, localDateKey, defaultState, normalizeState, sessionVolume, imc };
+  return { GOALS, PRESETS, MODES, resolveMode, cloneWorkouts, hexToRgb, contrastRatio, themeFor, localDateKey, defaultState, normalizeState, normalizeSession, sessionVolume, imc };
 });

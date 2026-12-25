@@ -10,6 +10,16 @@ const html = readFileSync('www/index.html', 'utf8');
 for (const s of ['Treino KMZ', 'Créditos', 'kmzsuportt1@gmail.com', 'type="color"', 'data-mode="escuro"', 'data-mode="sistema"', 'id="swatches"'])
   if (!html.includes(s)) { console.error('index.html sem:', s); process.exit(1); }
 if (/https?:\/\//.test(html.replace('www.w3.org', ''))) { console.error('URL externa no HTML (app offline)'); process.exit(1); }
+for (const f of ['www/js/app.js', 'www/js/data.js', 'www/css/app.css'])
+  if (/https?:\/\//.test(readFileSync(f, 'utf8'))) { console.error('URL externa em', f, '(app offline)'); process.exit(1); }
+const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+const cfgVersion = /<widget[^>]*\bversion="([^"]+)"/.exec(config)?.[1];
+if (cfgVersion !== pkg.version) { console.error('versão config.xml', cfgVersion, '!= package.json', pkg.version); process.exit(1); }
+for (const s of ['AndroidWindowSplashScreenBackground', 'AndroidWindowSplashScreenAnimatedIcon', 'SplashScreenDelay'])
+  if (!config.includes(s)) { console.error('config.xml sem splash:', s); process.exit(1); }
+const icon = readFileSync('www/icon.svg', 'utf8');
+if (!icon.includes('viewBox="0 0 512 512"')) { console.error('icon.svg sem viewBox 512'); process.exit(1); }
+if (icon !== readFileSync('res/android/icon.svg', 'utf8')) { console.error('ícones www e res divergem'); process.exit(1); }
 const css = readFileSync('www/css/app.css', 'utf8');
 if (!css.includes('[data-theme="escuro"]')) { console.error('css sem tema escuro'); process.exit(1); }
 const app = readFileSync('www/js/app.js', 'utf8');

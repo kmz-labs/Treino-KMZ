@@ -1,6 +1,6 @@
 # Build de teste — Treino KMZ
 
-- Pacote: `com.kmz.treino` · versão base 0.1.0 · versionCode `10000 + run_number`
+- Pacote: `com.kmz.treino` · versão base 0.2.0 · versionCode `10000 + run_number`
 - Workflow preparado: `~/workspace/kmz-site/docs/treino-kmz-via-tomplay-build.yml`
   (fora de `.github/workflows/`; o pai entrega pelo navegador)
 - Hospedeiro: `kmz-labs/AudioMIX` (já guarda os secrets KMZ de assinatura;

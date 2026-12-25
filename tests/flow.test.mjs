@@ -61,7 +61,7 @@ const document={
 };
 const store={}; const alerts=[];
 const ctx={ console, setInterval, clearInterval, Date, JSON, Math, Number, String, Array, Object, Set,
-  document, localStorage:{ getItem:k=>store[k]??null, setItem:(k,v)=>{store[k]=v;} },
+  document, localStorage:{ getItem:k=>store[k]??null, setItem:(k,v)=>{store[k]=v;}, removeItem:k=>{delete store[k];} },
   navigator:{ vibrate:()=>{} }, alert:m=>alerts.push(m), confirm:()=>true,
   matchMedia:()=>({ matches:true, addEventListener:()=>{} }) };
 ctx.window=ctx; ctx.self=ctx;
@@ -85,6 +85,7 @@ const sets=document.querySelectorAll('[data-set]'); sets[0].checked=true; sets[0
 const reps=document.querySelectorAll('[data-reps]'); reps[0].value='8'; reps[0].dispatch('input');
 const carga=document.querySelectorAll('[data-carga]'); carga[0].value='40'; carga[0].dispatch('input');
 const obs=document.querySelectorAll('[data-obs]'); obs[0].value='foi bem'; // sem evento: collect deve pegar
+assert.ok(store['treino-kmz-session-v1'], 'sessão em andamento persistida (sobrevive a fechar o app)');
 getEl('timer-start').click();
 await new Promise(r=>setTimeout(r,1150));
 getEl('timer-stop').click();
@@ -93,10 +94,20 @@ getEl('session-finish').click();
 const h=state().history[0];
 assert.equal(h.volume,320); assert.equal(h.exercises[0].observacao,'foi bem');
 assert.equal(h.exercises[0].descansoReal,1);
+assert.equal(h.workoutId,'w-hipertrofia-A');
+assert.equal(store['treino-kmz-session-v1'],undefined,'sessão limpa ao finalizar');
+assert.match(getEl('history-list').innerHTML,/foi bem/,'observação visível no histórico');
+assert.match(getEl('history-list').innerHTML,/descanso real 1s/,'descanso real visível no histórico');
+// água: negativo corrige lançamento errado, sem ficar abaixo de zero
+getEl('agua-input').value='-200'; getEl('agua-add').click();
+assert.equal(Object.values(state().water)[0],300);
+getEl('agua-input').value='-9999'; getEl('agua-add').click();
+assert.equal(Object.values(state().water)[0],0);
 // perfil altura em cm + modo claro + preset + cor livre
 getEl('perfil-altura').value='164'; getEl('perfil-peso').value='66'; getEl('perfil-idade').value='18';
 getEl('perfil-agua-meta').value='2800'; getEl('perfil-save').click();
 assert.equal(state().profile.altura,1.64);
+assert.equal(Object.values(state().weights)[0],66,'peso do perfil vira registro de hoje');
 modes.find(m=>m.dataset.mode==='claro').click();
 assert.equal(document.documentElement.dataset.theme,'claro');
 swatches[1].click(); assert.equal(state().color,'#2563eb');

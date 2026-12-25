@@ -17,12 +17,12 @@
 </header>
 
 <main>
-  <section id="view-hoje" class="view">
+  <section id="view-hoje" role="tabpanel" aria-label="Hoje" class="view">
     <div class="card">
       <h2>Hoje</h2>
       <p id="hoje-resumo" class="muted"></p>
       <div class="row">
-        <div class="grow"><label>Água de hoje (ml)<input id="agua-input" type="number" inputmode="numeric" min="0" placeholder="Ex.: 500"></label></div>
+        <div class="grow"><label>Água de hoje (ml) — negativo corrige<input id="agua-input" type="number" inputmode="numeric" placeholder="Ex.: 500 ou -500"></label></div>
         <button id="agua-add" class="btn primary">Adicionar</button>
       </div>
       <div class="bar"><div id="agua-bar"></div></div>
@@ -39,7 +39,7 @@
     <div id="session-area"></div>
   </section>
 
-  <section id="view-treinos" class="view hidden">
+  <section id="view-treinos" role="tabpanel" aria-label="Treinos" class="view hidden">
     <div class="card">
       <h2>Treinos sugeridos</h2>
       <p class="muted">Escolha um objetivo para carregar os treinos A, B, C e D. Depois você pode editar tudo.</p>
@@ -56,12 +56,12 @@
     </div>
   </section>
 
-  <section id="view-historico" class="view hidden">
+  <section id="view-historico" role="tabpanel" aria-label="Histórico" class="view hidden">
     <div class="card"><h2>Histórico</h2><div id="history-list"></div></div>
     <div class="card"><h2>Peso registrado</h2><div id="weight-list"></div></div>
   </section>
 
-  <section id="view-perfil" class="view hidden">
+  <section id="view-perfil" role="tabpanel" aria-label="Perfil" class="view hidden">
     <div class="card">
       <h2>Perfil</h2>
       <label>Altura (m)<input id="perfil-altura" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ex.: 1,64"></label>
@@ -93,11 +93,11 @@
   </section>
 </main>
 
-<nav class="tabs" aria-label="Navegação">
-  <button type="button" data-view="hoje" class="active" aria-selected="true">Hoje</button>
-  <button type="button" data-view="treinos" aria-selected="false">Treinos</button>
-  <button type="button" data-view="historico" aria-selected="false">Histórico</button>
-  <button type="button" data-view="perfil" aria-selected="false">Perfil</button>
+<nav class="tabs" role="tablist" aria-label="Navegação">
+  <button type="button" role="tab" data-view="hoje" class="active" aria-selected="true">Hoje</button>
+  <button type="button" role="tab" data-view="treinos" aria-selected="false">Treinos</button>
+  <button type="button" role="tab" data-view="historico" aria-selected="false">Histórico</button>
+  <button type="button" role="tab" data-view="perfil" aria-selected="false">Perfil</button>
 </nav>
 
 <script src="cordova.js"></script>
