@@ -1,1 +1,23 @@
-{"cordova":{"platforms":["android"],"plugins":{}},"description":"Treino KMZ — treino sugerido ou próprio, registro rápido offline","devDependencies":{"cordova":"13.0.0","cordova-android":"15.1.0"},"engines":{"node":">=20 <25"},"name":"treino-kmz","private":true,"scripts":{"check":"node scripts/check-static.mjs","test":"node --test tests/*.test.mjs"},"version":"0.1.0"}
+{
+  "cordova": {
+    "platforms": [
+      "android"
+    ],
+    "plugins": {}
+  },
+  "description": "Treino KMZ — treino sugerido ou próprio, registro rápido offline",
+  "devDependencies": {
+    "cordova": "13.0.0",
+    "cordova-android": "15.1.0"
+  },
+  "engines": {
+    "node": ">=20 <25"
+  },
+  "name": "treino-kmz",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check-static.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "version": "0.2.0"
+}

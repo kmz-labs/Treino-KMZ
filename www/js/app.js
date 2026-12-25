@@ -1,7 +1,7 @@
 'use strict';
 const T = window.TreinoKMZ;
 const KEY = 'treino-kmz-v1';
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => T.localDateKey(new Date());
 let state = load();
 let session = null;
 let timer = null;
@@ -9,22 +9,39 @@ let timer = null;
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) { /* aparelho sem storage: usa memória */ }
-  return { profile: { altura: '', peso: '', idade: '', aguaMeta: 2800 }, color: '#16a34a',
-           workouts: [], history: [], water: {}, weights: {} };
+    if (raw) return T.normalizeState(JSON.parse(raw));
+  } catch (e) { /* storage corrompido/sem acesso: começa limpo, sem travar */ }
+  return T.defaultState();
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-function applyColor(hex) {
-  const th = T.themeFor(hex);
-  document.documentElement.style.setProperty('--accent', th.accent);
-  document.documentElement.style.setProperty('--on-accent', th.onAccent);
-  document.documentElement.style.setProperty('--accent-text', th.accentText);
-  document.querySelector('meta[name=theme-color]').setAttribute('content', th.accent);
+const systemDark = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+function applyAppearance() {
+  const mode = T.resolveMode(state.mode, systemDark());
+  document.documentElement.dataset.theme = mode;
+  const th = T.themeFor(state.color, mode);
+  const root = document.documentElement.style;
+  root.setProperty('--accent', th.accent);
+  root.setProperty('--on-accent', th.onAccent);
+  root.setProperty('--accent-text', th.accentText);
+  document.querySelector('meta[name=theme-color]')
+    .setAttribute('content', mode === 'escuro' ? '#0b120d' : '#12241a');
   $('cor-input').value = th.accent;
+  document.querySelectorAll('[data-mode]').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
+  document.querySelectorAll('#swatches .swatch').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.cor === th.accent)));
+  $('theme-quick').textContent = mode === 'escuro' ? '☀' : '☾';
+}
+function renderSwatches() {
+  $('swatches').innerHTML = T.PRESETS.map(pr =>
+    '<button type="button" class="swatch" data-cor="' + pr.cor + '" aria-pressed="false">' +
+    '<i style="background:' + pr.cor + '"></i>' + esc(pr.nome) + '</button>').join('');
+  document.querySelectorAll('#swatches .swatch').forEach(b => b.addEventListener('click', () => {
+    state.color = b.dataset.cor; applyAppearance(); save();
+  }));
 }
 
 function renderHoje() {
@@ -52,6 +69,9 @@ function renderGoals() {
     esc(g.desc) + ' Treinos A, B, C e D.</span></button>').join('');
   document.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', () => {
     const novos = T.cloneWorkouts(b.dataset.goal);
+    const ids0 = new Set(novos.map(w => w.id));
+    if (state.workouts.some(w => ids0.has(w.id)) &&
+        !confirm('Você já tem os treinos A–D desse objetivo (talvez editados). Substituir pelos sugeridos originais?')) return;
     const ids = new Set(novos.map(w => w.id));
     state.workouts = state.workouts.filter(w => !ids.has(w.id)).concat(novos);
     save(); renderAll();
@@ -96,6 +116,9 @@ function renderWorkouts() {
 
 function startSession(wi) {
   const w = state.workouts[wi];
+  if (!w || !w.exercises.length) { alert('Esse treino está sem exercícios. Adicione pelo menos um em Treinos.'); return; }
+  if (session && !confirm('Já há um treino em andamento. Começar outro e descartar o atual sem salvar?')) return;
+  stopTimer(true);
   session = { nome: w.nome, data: today(), startedAt: Date.now(),
     exercises: w.exercises.map(e => ({ nome: e.nome, descansoAlvo: Number(e.descanso) || 0,
       descansoReal: null, problema: '', observacao: '',
@@ -105,6 +128,20 @@ function startSession(wi) {
   $('session-area').scrollIntoView({ behavior: 'smooth' });
 }
 
+// Lê o que está nos campos agora (mesmo sem blur) para nada se perder
+// ao re-renderizar (timer, +série) ou finalizar.
+function collectSessionInputs() {
+  if (!session) return;
+  const put = (attr, fn) => document.querySelectorAll('[' + attr + ']').forEach(el => fn(el));
+  put('data-set', el => { const [ei, si] = el.dataset.set.split(':').map(Number);
+    if (session.exercises[ei]?.sets[si]) session.exercises[ei].sets[si].done = el.checked; });
+  put('data-reps', el => { const [ei, si] = el.dataset.reps.split(':').map(Number);
+    if (session.exercises[ei]?.sets[si]) session.exercises[ei].sets[si].reps = Number(el.value) || ''; });
+  put('data-carga', el => { const [ei, si] = el.dataset.carga.split(':').map(Number);
+    if (session.exercises[ei]?.sets[si]) session.exercises[ei].sets[si].carga = Number(String(el.value).replace(',', '.')) || ''; });
+  put('data-problema', el => { const e = session.exercises[Number(el.dataset.problema)]; if (e) e.problema = el.value; });
+  put('data-obs', el => { const e = session.exercises[Number(el.dataset.obs)]; if (e) e.observacao = el.value; });
+}
 function renderSession() {
   const area = $('session-area');
   if (!session) { area.innerHTML = ''; return; }
@@ -119,15 +156,25 @@ function renderSession() {
       (e.descansoReal != null ? ' · último real ' + e.descansoReal + 's' : '') + '</span>' +
       e.sets.map((s, si) =>
         '<div class="set-row"><input class="done" type="checkbox" data-set="' + ei + ':' + si + '"' + (s.done ? ' checked' : '') + ' aria-label="Série feita">' +
-        '<input type="number" inputmode="numeric" placeholder="Reps" data-reps="' + ei + ':' + si + '" value="' + esc(s.reps) + '">' +
-        '<input type="number" inputmode="decimal" step="0.5" placeholder="Carga kg" data-carga="' + ei + ':' + si + '" value="' + esc(s.carga) + '">' +
+        '<input type="number" inputmode="numeric" aria-label="Repetições da série ' + (si + 1) + '" placeholder="Reps" data-reps="' + ei + ':' + si + '" value="' + esc(s.reps) + '">' +
+        '<input type="number" inputmode="decimal" step="0.5" aria-label="Carga em kg da série ' + (si + 1) + '" placeholder="Carga kg" data-carga="' + ei + ':' + si + '" value="' + esc(s.carga) + '">' +
         '<span class="muted">série ' + (si + 1) + '</span></div>').join('') +
+      '<button type="button" class="btn" data-add-set="' + ei + '">+ Série</button>' +
       '<label>Problema/incômodo<input data-problema="' + ei + '" value="' + esc(e.problema) + '" placeholder="Ex.: dor no ombro, aparelho ocupado"></label>' +
       '<label>Observação<textarea data-obs="' + ei + '" rows="2" placeholder="Como foi?">' + esc(e.observacao) + '</textarea></label></div>').join('') +
     '<button class="btn primary full" id="session-finish">Finalizar e salvar no histórico</button>' +
     '<button class="btn danger full" id="session-cancel">Cancelar sem salvar</button></div>';
-  const bind = (attr, fn) => document.querySelectorAll('[' + attr + ']').forEach(el =>
-    el.addEventListener('change', () => fn(el)));
+  const bind = (attr, fn) => document.querySelectorAll('[' + attr + ']').forEach(el => {
+    el.addEventListener('change', () => fn(el));
+    el.addEventListener('input', () => fn(el)); // não perde o digitado sem sair do campo
+  });
+  document.querySelectorAll('[data-add-set]').forEach(b => b.addEventListener('click', () => {
+    collectSessionInputs();
+    const e = session.exercises[Number(b.dataset.addSet)];
+    const last = e.sets[e.sets.length - 1] || { reps: '', carga: '' };
+    e.sets.push({ reps: last.reps, carga: last.carga, done: false });
+    renderSession();
+  }));
   bind('data-set', el => { const [ei, si] = el.dataset.set.split(':').map(Number);
     session.exercises[ei].sets[si].done = el.checked; session.currentEx = ei; });
   bind('data-reps', el => { const [ei, si] = el.dataset.reps.split(':').map(Number);
@@ -137,7 +184,7 @@ function renderSession() {
   bind('data-problema', el => { session.exercises[Number(el.dataset.problema)].problema = el.value; });
   bind('data-obs', el => { session.exercises[Number(el.dataset.obs)].observacao = el.value; });
   $('timer-start').addEventListener('click', startTimer);
-  $('timer-stop').addEventListener('click', stopTimer);
+  $('timer-stop').addEventListener('click', () => stopTimer(false)); // evento do clique não pode virar 'silent'
   $('session-finish').addEventListener('click', finishSession);
   $('session-cancel').addEventListener('click', () => {
     if (confirm('Cancelar o treino sem salvar?')) { stopTimer(true); session = null; renderSession(); }
@@ -154,7 +201,7 @@ function startTimer() {
     el.textContent = fmt(sec);
     const alvo = session && session.exercises[session.currentEx || 0]
       ? session.exercises[session.currentEx || 0].descansoAlvo : 0;
-    if (alvo && sec === alvo && navigator.vibrate) navigator.vibrate(200);
+    if (alvo && sec >= alvo && !timer.vibrated) { timer.vibrated = true; if (navigator.vibrate) navigator.vibrate(200); }
   }, 250);
   timer.t0 = t0;
 }
@@ -163,12 +210,17 @@ function stopTimer(silent) {
   const sec = Math.floor((Date.now() - timer.t0) / 1000);
   clearInterval(timer); timer = null;
   if (!silent && session) {
+    collectSessionInputs();
     const e = session.exercises[session.currentEx || 0];
     if (e) { e.descansoReal = sec; renderSession();
       $('timer-info').textContent = 'Descanso real registrado em ' + e.nome + ': ' + sec + 's (alvo ' + e.descansoAlvo + 's).'; }
   }
 }
 function finishSession() {
+  if (!session) return; // toque duplo não duplica histórico
+  collectSessionInputs();
+  const feitas = session.exercises.reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
+  if (!feitas && !confirm('Nenhuma série marcada como feita. Salvar mesmo assim no histórico?')) return;
   stopTimer(true);
   session.duracaoMin = Math.max(1, Math.round((Date.now() - session.startedAt) / 60000));
   session.volume = T.sessionVolume(session);
@@ -181,7 +233,8 @@ function finishSession() {
 function renderHistory() {
   $('history-list').innerHTML = state.history.length ? state.history.map((h, i) => {
     const prev = state.history.slice(i + 1).find(x => x.nome === h.nome);
-    const cmp = prev ? ' · volume ' + h.volume + ' kg (anterior ' + prev.volume + ' kg)' : ' · volume ' + h.volume + ' kg';
+    const vol = h.volume ?? T.sessionVolume(h);
+    const cmp = prev ? ' · volume ' + vol + ' kg (anterior ' + (prev.volume ?? T.sessionVolume(prev)) + ' kg)' : ' · volume ' + vol + ' kg';
     return '<div class="history-item"><strong>' + esc(h.nome) + '</strong> — ' + esc(h.data) +
       ' · ' + (h.duracaoMin || '?') + ' min' + cmp + '<br><span class="muted">' +
       h.exercises.map(e => esc(e.nome) + ': ' + e.sets.filter(s => s.done).length + '/' + e.sets.length + ' séries' +
@@ -204,16 +257,21 @@ function renderProfile() {
 function renderAll() { renderHoje(); renderGoals(); renderWorkouts(); renderHistory(); renderProfile(); }
 
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tabs button').forEach(x => {
+    x.classList.toggle('active', x === b);
+    x.setAttribute('aria-selected', String(x === b));
+  });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + b.dataset.view));
 }));
 $('agua-add').addEventListener('click', () => {
-  const v = Number($('agua-input').value); if (!v) return;
+  const v = Math.round(Number($('agua-input').value));
+  if (!v || v < 0 || v > 10000) { alert('Informe a água em ml, entre 1 e 10000.'); return; }
   state.water[today()] = (state.water[today()] || 0) + v;
   $('agua-input').value = ''; save(); renderHoje();
 });
 $('peso-save').addEventListener('click', () => {
-  const v = Number(String($('peso-input').value).replace(',', '.')); if (!v) return;
+  const v = Number(String($('peso-input').value).replace(',', '.'));
+  if (!v || v < 20 || v > 400) { alert('Informe um peso válido em kg.'); return; }
   state.weights[today()] = v; state.profile.peso = v;
   $('peso-input').value = ''; save(); renderAll();
 });
@@ -224,14 +282,32 @@ $('new-workout').addEventListener('click', () => {
   $('new-workout-name').value = ''; save(); renderAll();
 });
 $('perfil-save').addEventListener('click', () => {
-  state.profile = { altura: Number(String($('perfil-altura').value).replace(',', '.')) || '',
-    peso: Number(String($('perfil-peso').value).replace(',', '.')) || '',
-    idade: Number($('perfil-idade').value) || '',
-    aguaMeta: Number($('perfil-agua-meta').value) || 2800 };
+  let altura = Number(String($('perfil-altura').value).replace(',', '.')) || '';
+  if (altura > 3) altura = altura / 100; // digitou em cm (ex.: 164)
+  const peso = Number(String($('perfil-peso').value).replace(',', '.')) || '';
+  const idade = Number($('perfil-idade').value) || '';
+  if ((altura && (altura < 0.5 || altura > 2.6)) || (peso && (peso < 20 || peso > 400)) ||
+      (idade && (idade < 5 || idade > 120))) { alert('Confira altura, peso e idade: algum valor parece errado.'); return; }
+  state.profile = { altura, peso, idade,
+    aguaMeta: Math.min(10000, Math.max(500, Number($('perfil-agua-meta').value) || 2800)) };
   save(); renderAll(); alert('Perfil salvo neste aparelho.');
 });
-$('cor-input').addEventListener('input', e => { state.color = e.target.value; applyColor(state.color); save(); });
-$('cor-reset').addEventListener('click', () => { state.color = '#16a34a'; applyColor(state.color); save(); });
+$('cor-input').addEventListener('input', e => { state.color = e.target.value; applyAppearance(); save(); });
+$('cor-reset').addEventListener('click', () => { state.color = '#16a34a'; applyAppearance(); save(); });
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  state.mode = b.dataset.mode; applyAppearance(); save();
+}));
+$('theme-quick').addEventListener('click', () => {
+  state.mode = T.resolveMode(state.mode, systemDark()) === 'escuro' ? 'claro' : 'escuro';
+  applyAppearance(); save();
+});
+if (window.matchMedia) {
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const onSys = () => { if (state.mode === 'sistema') applyAppearance(); };
+  if (mq.addEventListener) mq.addEventListener('change', onSys);
+  else if (mq.addListener) mq.addListener(onSys);
+}
 
-applyColor(state.color || '#16a34a');
+renderSwatches();
+applyAppearance();
 renderAll();

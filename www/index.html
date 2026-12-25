@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#16a34a">
+<meta name="theme-color" content="#12241a">
 <title>Treino KMZ</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
@@ -12,6 +12,8 @@
 <header class="top">
   <img src="icon.svg" alt="" class="logo">
   <div><h1>Treino KMZ</h1><p>Seu treino, seu ritmo. Offline, sem conta.</p></div>
+  <div class="spacer"></div>
+  <button id="theme-quick" class="theme-quick" type="button" aria-label="Alternar modo claro e escuro">◐</button>
 </header>
 
 <main>
@@ -70,10 +72,17 @@
       <button id="perfil-save" class="btn primary full">Salvar perfil</button>
     </div>
     <div class="card">
-      <h2>Cor do app</h2>
-      <p class="muted">A cor é sua escolha. O app só ajusta o texto para continuar legível.</p>
-      <label>Escolha qualquer cor<input id="cor-input" type="color" value="#16a34a"></label>
-      <button id="cor-reset" class="btn full">Voltar ao verde KMZ</button>
+      <h2>Aparência</h2>
+      <p class="muted">Modo e cor são sua escolha — somos a KMZ, mas não somos donos da opinião pública. O app só ajusta o contraste para continuar legível.</p>
+      <div class="seg" role="group" aria-label="Modo de cor">
+        <button type="button" data-mode="claro" aria-pressed="false">☀ Claro</button>
+        <button type="button" data-mode="escuro" aria-pressed="false">☾ Escuro</button>
+        <button type="button" data-mode="sistema" aria-pressed="true">◐ Sistema</button>
+      </div>
+      <p class="muted">Cores prontas:</p>
+      <div id="swatches" class="swatches"></div>
+      <label>Ou escolha qualquer cor<input id="cor-input" type="color" value="#16a34a"></label>
+      <button id="cor-reset" class="btn full" type="button">Voltar ao verde KMZ</button>
     </div>
     <div class="card">
       <h2>Créditos</h2>
@@ -85,10 +94,10 @@
 </main>
 
 <nav class="tabs" aria-label="Navegação">
-  <button data-view="hoje" class="active">Hoje</button>
-  <button data-view="treinos">Treinos</button>
-  <button data-view="historico">Histórico</button>
-  <button data-view="perfil">Perfil</button>
+  <button type="button" data-view="hoje" class="active" aria-selected="true">Hoje</button>
+  <button type="button" data-view="treinos" aria-selected="false">Treinos</button>
+  <button type="button" data-view="historico" aria-selected="false">Histórico</button>
+  <button type="button" data-view="perfil" aria-selected="false">Perfil</button>
 </nav>
 
 <script src="cordova.js"></script>

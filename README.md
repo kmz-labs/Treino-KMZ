@@ -10,7 +10,8 @@ testes. Lançamento alvo: Android 10/01/2027.
 - Registro rápido durante o treino: séries, repetições, carga, descanso real
   (timer), problema/incômodo e observação por exercício
 - Histórico de sessões, água do dia e peso
-- Cor do app de escolha livre do usuário, com contraste legível garantido
+- Aparência do usuário: modo claro, escuro ou sistema, cores prontas e cor
+  livre, com contraste legível garantido nos dois modos
 - Offline, sem conta: dados ficam só no aparelho
 
 Treino sugerido não substitui acompanhamento de profissional de educação

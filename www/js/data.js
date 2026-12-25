@@ -51,18 +51,65 @@
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
     return (hi + 0.05) / (lo + 0.05);
   }
-  // Cor livre do usuário; só o texto sobre ela e a variante de leitura ajustam.
-  function themeFor(hex) {
+  const PRESETS = [
+    { nome: 'Verde KMZ', cor: '#16a34a' }, { nome: 'Azul', cor: '#2563eb' },
+    { nome: 'Roxo', cor: '#7c3aed' }, { nome: 'Laranja', cor: '#ea580c' },
+    { nome: 'Vermelho', cor: '#dc2626' }, { nome: 'Rosa', cor: '#db2777' },
+    { nome: 'Ciano', cor: '#0891b2' }, { nome: 'Âmbar', cor: '#d97706' }
+  ];
+  const MODES = ['claro', 'escuro', 'sistema'];
+  function resolveMode(mode, systemDark) {
+    if (mode === 'claro') return 'claro';
+    if (mode === 'escuro') return 'escuro';
+    return systemDark ? 'escuro' : 'claro';
+  }
+  const toHex = c => '#' + [c.r, c.g, c.b].map(v =>
+    Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  // Cor livre do usuário; texto sobre ela e variante de leitura ajustam
+  // para o fundo claro ou escuro, sempre com contraste >= 4.5.
+  function themeFor(hex, mode) {
     const rgb = hexToRgb(hex) || { r: 22, g: 163, b: 74 };
-    const norm = '#' + [rgb.r, rgb.g, rgb.b].map(v => v.toString(16).padStart(2, '0')).join('');
+    const norm = toHex(rgb);
     const onAccent = contrastRatio(norm, '#ffffff') >= contrastRatio(norm, '#111111') ? '#ffffff' : '#111111';
+    const bg = mode === 'escuro' ? '#161a17' : '#ffffff';
     let text = norm, guard = 0;
     const cur = { ...rgb };
-    while (contrastRatio(text, '#ffffff') < 4.5 && guard++ < 40) {
-      cur.r = Math.max(0, Math.floor(cur.r * 0.9)); cur.g = Math.max(0, Math.floor(cur.g * 0.9)); cur.b = Math.max(0, Math.floor(cur.b * 0.9));
-      text = '#' + [cur.r, cur.g, cur.b].map(v => v.toString(16).padStart(2, '0')).join('');
+    while (contrastRatio(text, bg) < 4.5 && guard++ < 60) {
+      if (mode === 'escuro') { // clareia em direção ao branco
+        cur.r += (255 - cur.r) * 0.12; cur.g += (255 - cur.g) * 0.12; cur.b += (255 - cur.b) * 0.12;
+      } else {
+        cur.r *= 0.9; cur.g *= 0.9; cur.b *= 0.9;
+      }
+      text = toHex(cur);
     }
     return { accent: norm, onAccent, accentText: text };
+  }
+  // Data local (não UTC): à noite no Brasil o dia não pode virar antes da hora.
+  function localDateKey(d) {
+    const x = d instanceof Date ? d : new Date();
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') +
+      '-' + String(x.getDate()).padStart(2, '0');
+  }
+  function defaultState() {
+    return { profile: { altura: '', peso: '', idade: '', aguaMeta: 2800 },
+      color: '#16a34a', mode: 'sistema', workouts: [], history: [], water: {}, weights: {} };
+  }
+  // Estado salvo antigo/corrompido nunca pode derrubar o app.
+  function normalizeState(raw) {
+    const base = defaultState();
+    if (!raw || typeof raw !== 'object') return base;
+    const obj = v => (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+    const arr = v => Array.isArray(v) ? v : [];
+    const profile = { ...base.profile, ...obj(raw.profile) };
+    if (!(Number(profile.aguaMeta) > 0)) profile.aguaMeta = 2800;
+    return {
+      profile,
+      color: hexToRgb(raw.color) ? raw.color : base.color,
+      mode: MODES.includes(raw.mode) ? raw.mode : 'sistema',
+      workouts: arr(raw.workouts).filter(w => w && Array.isArray(w.exercises)),
+      history: arr(raw.history).filter(h => h && Array.isArray(h.exercises)),
+      water: obj(raw.water), weights: obj(raw.weights)
+    };
   }
   function sessionVolume(session) {
     let total = 0;
@@ -75,5 +122,5 @@
     if (!p || !a) return null;
     return Math.round((p / (a * a)) * 10) / 10;
   }
-  return { GOALS, cloneWorkouts, hexToRgb, contrastRatio, themeFor, sessionVolume, imc };
+  return { GOALS, PRESETS, MODES, resolveMode, cloneWorkouts, hexToRgb, contrastRatio, themeFor, localDateKey, defaultState, normalizeState, sessionVolume, imc };
 });

@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<widget id="com.kmz.treino" version="0.1.0" android-versionCode="10000" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+<widget id="com.kmz.treino" version="0.2.0" android-versionCode="10000" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
     <name>Treino KMZ</name>
     <description>Treinos sugeridos A-D por objetivo ou treino próprio, registro rápido de séries, carga, descanso, água e peso. Offline, sem conta.</description>
     <author email="kmzsuportt1@gmail.com">Kauã Mazur dos Reis (KMZ)</author>
