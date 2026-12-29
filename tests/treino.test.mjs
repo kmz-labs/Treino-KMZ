@@ -22,13 +22,13 @@ test('quatro objetivos, cada um com A B C D editáveis', () => {
 });
 
 test('cor livre mantém contraste legível', () => {
-  for (const hex of ['#16a34a', '#ffff00', '#0000ff', '#ff00ff', '#ffffff', '#000000', '#f59e0b']) {
+  for (const hex of ['#15803d', '#ffff00', '#0000ff', '#ff00ff', '#ffffff', '#000000', '#f59e0b']) {
     const th = T.themeFor(hex);
     assert.equal(th.accent, hex);
     assert.ok(T.contrastRatio(th.accent, th.onAccent) >= 4.5, hex + ' onAccent');
     assert.ok(T.contrastRatio(th.accentText, '#ffffff') >= 4.5, hex + ' accentText');
   }
-  assert.equal(T.themeFor('lixo').accent, '#16a34a');
+  assert.equal(T.themeFor('lixo').accent, '#15803d');
 });
 
 test('volume e IMC', () => {
@@ -43,14 +43,14 @@ test('volume e IMC', () => {
 
 test('temas prontos, modo claro/escuro/sistema e contraste no escuro', () => {
   assert.ok(T.PRESETS.length >= 6);
-  assert.equal(T.PRESETS[0].cor, '#16a34a');
+  assert.equal(T.PRESETS[0].cor, '#15803d');
   for (const pr of T.PRESETS) assert.ok(T.hexToRgb(pr.cor), pr.nome);
   assert.equal(T.resolveMode('claro', true), 'claro');
   assert.equal(T.resolveMode('escuro', false), 'escuro');
   assert.equal(T.resolveMode('sistema', true), 'escuro');
   assert.equal(T.resolveMode('sistema', false), 'claro');
   assert.equal(T.resolveMode('lixo', true), 'escuro');
-  for (const hex of ['#16a34a', '#0000ff', '#000000', '#7c3aed', '#111111']) {
+  for (const hex of ['#15803d', '#0000ff', '#000000', '#7c3aed', '#111111']) {
     const th = T.themeFor(hex, 'escuro');
     assert.ok(T.contrastRatio(th.accentText, '#161a17') >= 4.5, hex + ' texto no escuro');
     assert.ok(T.contrastRatio(th.accent, th.onAccent) >= 4.5, hex + ' onAccent');
@@ -65,7 +65,7 @@ test('data local não vira o dia à noite (fuso Brasil)', () => {
 
 test('estado antigo/corrompido é normalizado sem travar', () => {
   const d = T.normalizeState(null);
-  assert.equal(d.mode, 'sistema'); assert.equal(d.color, '#16a34a');
+  assert.equal(d.mode, 'sistema'); assert.equal(d.color, '#15803d');
   assert.deepEqual(d.workouts, []); assert.equal(d.profile.aguaMeta, 2800);
   const old = T.normalizeState({ color: '#2563eb', workouts: [{ nome: 'A', exercises: [] }, null, { nome: 'sem ex' }],
     history: 'x', water: [], profile: { peso: 66, aguaMeta: 0 } });
@@ -74,7 +74,7 @@ test('estado antigo/corrompido é normalizado sem travar', () => {
   assert.deepEqual(old.water, {}); assert.equal(old.profile.peso, 66);
   assert.equal(old.profile.aguaMeta, 2800);
   assert.equal(T.normalizeState({ mode: 'escuro', color: 'lixo' }).mode, 'escuro');
-  assert.equal(T.normalizeState({ mode: 'escuro', color: 'lixo' }).color, '#16a34a');
+  assert.equal(T.normalizeState({ mode: 'escuro', color: 'lixo' }).color, '#15803d');
 });
 
 test('contraste >= 4.5 para qualquer cor livre, claro e escuro', () => {
@@ -133,4 +133,15 @@ test('sessão em andamento é restaurável e corrompida é ignorada', () => {
   assert.equal(T.normalizeSession(null), null);
   assert.equal(T.normalizeSession({ exercises: [null] }), null);
   assert.equal(T.normalizeSession('lixo'), null);
+});
+
+test('resumo semanal conta treinos, volume, água e peso', () => {
+  const s = T.normalizeState({ history: [
+    { nome:'A', data:'2026-12-29', volume:100, exercises:[] },
+    { nome:'B', data:'2026-12-20', volume:999, exercises:[] }],
+    water:{'2026-12-29':750}, weights:{'2026-12-24':66,'2026-12-29':65.5} });
+  const w = T.weekSummary(s, '2026-12-29');
+  assert.equal(w.treinos, 1); assert.equal(w.volume, 100);
+  assert.equal(w.aguaHoje, 750); assert.equal(w.pesoAtual, 65.5);
+  assert.equal(w.pesoVariacao, -0.5); assert.equal(w.ultimo.nome, 'A');
 });

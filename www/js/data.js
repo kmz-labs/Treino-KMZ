@@ -54,7 +54,7 @@
     return (hi + 0.05) / (lo + 0.05);
   }
   const PRESETS = [
-    { nome: 'Verde KMZ', cor: '#16a34a' }, { nome: 'Azul', cor: '#2563eb' },
+    { nome: 'Verde KMZ', cor: '#15803d' }, { nome: 'Azul', cor: '#2563eb' },
     { nome: 'Roxo', cor: '#7c3aed' }, { nome: 'Laranja', cor: '#ea580c' },
     { nome: 'Vermelho', cor: '#dc2626' }, { nome: 'Rosa', cor: '#db2777' },
     { nome: 'Ciano', cor: '#0891b2' }, { nome: 'Âmbar', cor: '#d97706' }
@@ -70,7 +70,7 @@
   // Cor livre do usuário; texto sobre ela e variante de leitura ajustam
   // para o fundo claro ou escuro, sempre com contraste >= 4.5.
   function themeFor(hex, mode) {
-    const rgb = hexToRgb(hex) || { r: 22, g: 163, b: 74 };
+    const rgb = hexToRgb(hex) || { r: 21, g: 128, b: 61 };
     const norm = toHex(rgb);
     const onAccent = contrastRatio(norm, '#ffffff') >= contrastRatio(norm, '#000000') ? '#ffffff' : '#000000';
     const bg = mode === 'escuro' ? '#222823' : '#f7f9f7'; // pior superfície real (card/surface)
@@ -94,7 +94,7 @@
   }
   function defaultState() {
     return { profile: { altura: '', peso: '', idade: '', aguaMeta: 2800 },
-      color: '#16a34a', mode: 'sistema', workouts: [], history: [], water: {}, weights: {} };
+      color: '#15803d', mode: 'sistema', workouts: [], history: [], water: {}, weights: {} };
   }
   // Estado salvo antigo/corrompido nunca pode derrubar o app: sanitiza fundo.
   const isObj = v => !!(v && typeof v === 'object' && !Array.isArray(v));
@@ -197,5 +197,19 @@
     if (!(p >= 20 && p <= 400) || !(a >= 0.5 && a <= 2.6)) return null;
     return Math.round((p / (a * a)) * 10) / 10;
   }
-  return { GOALS, PRESETS, MODES, resolveMode, cloneWorkouts, hexToRgb, contrastRatio, themeFor, localDateKey, defaultState, normalizeState, normalizeSession, sessionVolume, imc };
+  function weekSummary(state, todayKey) {
+    const end = new Date((todayKey || localDateKey()) + 'T12:00:00');
+    const start = new Date(end); start.setDate(end.getDate() - 6);
+    const inWeek = k => { const d = new Date(String(k || '') + 'T12:00:00');
+      return Number.isFinite(d.getTime()) && d >= start && d <= end; };
+    const hist = (state && Array.isArray(state.history) ? state.history : []).filter(h => inWeek(h.data));
+    const volume = hist.reduce((n,h)=>n+(h.volume ?? sessionVolume(h)),0);
+    const pesos = Object.entries((state&&state.weights)||{}).filter(([k])=>inWeek(k)).sort();
+    const aguaHoje = Number(state&&state.water&&state.water[todayKey||localDateKey()])||0;
+    return { treinos: hist.length, volume: Math.round(volume*10)/10,
+      ultimo: (state&&state.history&&state.history[0])||null, aguaHoje,
+      pesoAtual: pesos.length?pesos[pesos.length-1][1]:null,
+      pesoVariacao: pesos.length>1?Math.round((pesos[pesos.length-1][1]-pesos[0][1])*10)/10:null };
+  }
+  return { GOALS, PRESETS, MODES, resolveMode, cloneWorkouts, hexToRgb, contrastRatio, themeFor, localDateKey, defaultState, normalizeState, normalizeSession, sessionVolume, imc, weekSummary };
 });

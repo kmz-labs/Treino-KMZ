@@ -63,6 +63,7 @@ function renderSwatches() {
   }));
 }
 
+const stat = (v,l) => '<div class="stat"><strong>'+esc(v)+'</strong><span>'+esc(l)+'</span></div>';
 function renderHoje() {
   const d = today();
   const agua = state.water[d] || 0;
@@ -78,6 +79,10 @@ function renderHoje() {
         '<button class="btn start-btn" data-start="' + i + '"><span>' + esc(w.nome) + '</span><span>' +
         w.exercises.length + ' exercícios ›</span></button>').join('')
     : '<p class="muted">Sem treinos ainda. Vá em Treinos e escolha um objetivo ou crie o seu.</p>';
+  const ws = T.weekSummary(state, d);
+  $('resumo-rapido').innerHTML =
+    stat(ws.treinos, 'treinos em 7 dias') + stat(ws.volume + ' kg', 'volume em 7 dias') +
+    stat(agua + ' ml', 'água hoje') + stat(ws.pesoAtual ? ws.pesoAtual + ' kg' : '—', 'peso recente');
   document.querySelectorAll('[data-start]').forEach(b =>
     b.addEventListener('click', () => startSession(Number(b.dataset.start))));
 }
@@ -290,6 +295,14 @@ function finishSession() {
 }
 
 function renderHistory() {
+  const ws = T.weekSummary(state, today());
+  $('week-summary').innerHTML =
+    stat(ws.treinos, 'treinos em 7 dias') + stat(ws.volume + ' kg', 'volume em 7 dias') +
+    stat(ws.aguaHoje + ' ml', 'água hoje') + stat(ws.pesoAtual ? ws.pesoAtual + ' kg' : '—', 'peso recente');
+  $('evolution').textContent = ws.ultimo
+    ? 'Último treino: ' + ws.ultimo.nome + ' em ' + ws.ultimo.data + '.' +
+      (ws.pesoVariacao != null ? ' Peso em 7 dias: ' + (ws.pesoVariacao > 0 ? '+' : '') + ws.pesoVariacao + ' kg.' : '')
+    : 'Complete seu primeiro treino para ver evolução aqui.';
   $('history-list').innerHTML = state.history.length ? state.history.map((h, i) => {
     const prev = state.history.slice(i + 1).find(x =>
       h.workoutId && x.workoutId ? x.workoutId === h.workoutId : x.nome === h.nome);
@@ -333,7 +346,7 @@ function renderProfile() {
   $('perfil-idade').value = state.profile.idade;
   $('perfil-agua-meta').value = state.profile.aguaMeta;
   const v = T.imc(state.profile.peso, state.profile.altura);
-  $('perfil-imc').textContent = v ? 'IMC calculado: ' + v + ' (só um número de referência, sem classificação).' : '';
+  $('perfil-imc').textContent = (v ? 'IMC: ' + v + ' (referência, sem classificação). ' : '') + 'Meta de água: ' + (state.profile.aguaMeta || 2800) + ' ml/dia.';
 }
 function renderAll() { renderHoje(); renderGoals(); renderWorkouts(); renderHistory(); renderProfile(); }
 
@@ -343,6 +356,10 @@ document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click
     x.setAttribute('aria-selected', String(x === b));
   });
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + b.dataset.view));
+}));
+document.querySelectorAll('[data-agua]').forEach(b => b.addEventListener('click', () => {
+  state.water[today()] = Math.max(0, (state.water[today()] || 0) + Number(b.dataset.agua));
+  save(); renderHoje(); renderHistory();
 }));
 $('agua-add').addEventListener('click', () => {
   const v = Math.round(Number($('agua-input').value));
@@ -379,7 +396,7 @@ $('perfil-save').addEventListener('click', () => {
   save(); renderAll(); alert('Perfil salvo neste aparelho.');
 });
 $('cor-input').addEventListener('input', e => { state.color = e.target.value; applyAppearance(); save(); });
-$('cor-reset').addEventListener('click', () => { state.color = '#16a34a'; applyAppearance(); save(); });
+$('cor-reset').addEventListener('click', () => { state.color = '#15803d'; applyAppearance(); save(); });
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
   state.mode = b.dataset.mode; applyAppearance(); save();
 }));
