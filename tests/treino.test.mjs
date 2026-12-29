@@ -91,7 +91,7 @@ test('contraste >= 4.5 para qualquer cor livre, claro e escuro', () => {
   for (const hex of cores) for (const mode of ['claro', 'escuro']) {
     const th = T.themeFor(hex, mode);
     assert.ok(T.contrastRatio(th.accent, th.onAccent) >= 4.5, hex + ' ' + mode + ' onAccent');
-    const piorSuperficie = mode === 'escuro' ? '#222823' : '#f7f9f7';
+    const piorSuperficie = th.surface;
     assert.ok(T.contrastRatio(th.accentText, piorSuperficie) >= 4.5, hex + ' ' + mode + ' accentText');
   }
 });
@@ -144,4 +144,20 @@ test('resumo semanal conta treinos, volume, água e peso', () => {
   assert.equal(w.treinos, 1); assert.equal(w.volume, 100);
   assert.equal(w.aguaHoje, 750); assert.equal(w.pesoAtual, 65.5);
   assert.equal(w.pesoVariacao, -0.5); assert.equal(w.ultimo.nome, 'A');
+});
+
+test('cor escolhida substitui o verde original em toda a interface', () => {
+  for (const mode of ['claro', 'escuro']) {
+    const th = T.themeFor('#2563eb', mode); // azul: nada pode continuar verde
+    for (const k of ['header', 'header2', 'bg', 'card', 'surface', 'input', 'text', 'muted', 'line']) {
+      const c = T.hexToRgb(th[k]);
+      assert.ok(c.b >= c.g, mode + ' ' + k + ' ainda verde: ' + th[k]);
+    }
+    assert.ok(T.contrastRatio(th.header2, th.onHeader) >= 4.5, mode + ' topo legível');
+    assert.ok(T.contrastRatio(th.text, th.card) >= 4.5, mode + ' texto legível');
+    assert.ok(T.contrastRatio(th.muted, th.card) >= 4.5, mode + ' muted legível');
+    assert.ok(T.contrastRatio(th.accentText, th.surface) >= 4.5, mode + ' destaque legível');
+  }
+  // cor clara (amarelo) também ganha topo legível
+  assert.ok(T.contrastRatio(T.themeFor('#ffff00', 'claro').header2, '#ffffff') >= 4.5);
 });

@@ -11,16 +11,20 @@ class El {
     this.style={ setProperty:(k,v)=>{this.style[k]=v;} }; this.value=''; this.textContent='';
     this._html=''; this.checked=false;
     this.classList={ _s:new Set(), toggle:(c,f)=>{f?this.classList._s.add(c):this.classList._s.delete(c);},
+      add:c=>this.classList._s.add(c), remove:c=>this.classList._s.delete(c),
       contains:c=>this.classList._s.has(c) }; }
+  querySelector(){ return getEl('modal-box'); }
+  removeEventListener(t,f){ this.listeners[t]=(this.listeners[t]||[]).filter(x=>x!==f); }
+  focus(){ this.focused=true; }
   set innerHTML(v){ this._html=v; } get innerHTML(){ return this._html; }
   setAttribute(k,v){ this.attrs[k]=v; } getAttribute(k){ return this.attrs[k]; }
-  addEventListener(t,f){ (this.listeners[t]??=[]).push(f); }
+  addEventListener(t,f){ if(t==='click') this.listeners[t]=[f]; else (this.listeners[t]??=[]).push(f); } // re-render no DOM real cria elemento novo
   dispatch(t){ (this.listeners[t]||[]).forEach(f=>f({target:this})); }
   click(){ this.dispatch('click'); }
   scrollIntoView(){}
 }
 const byId={}; const getEl=id=>byId[id]??=new El();
-const tabs=['hoje','treinos','historico','perfil'].map(v=>{const e=new El('button');e.dataset.view=v;return e;});
+const tabs=['hoje','treinos','historico','perfil','creditos'].map(v=>{const e=new El('button');e.dataset.view=v;return e;});
 const views=tabs.map(t=>{const e=new El('section');e.id='view-'+t.dataset.view;return e;});
 const modes=['claro','escuro','sistema'].map(m=>{const e=new El('button');e.dataset.mode=m;return e;});
 function parse(html, attr){
@@ -59,10 +63,11 @@ const document={
     return [];
   }
 };
-const store={}; const alerts=[];
-const ctx={ console, setInterval, clearInterval, Date, JSON, Math, Number, String, Array, Object, Set,
+const store={};
+document.body=new El('body'); document.addEventListener=()=>{}; document.removeEventListener=()=>{};
+const ctx={ console, setInterval, clearInterval, Date, JSON, Math, Number, String, Array, Object, Set, Promise,
   document, localStorage:{ getItem:k=>store[k]??null, setItem:(k,v)=>{store[k]=v;}, removeItem:k=>{delete store[k];} },
-  navigator:{ vibrate:()=>{} }, alert:m=>alerts.push(m), confirm:()=>true,
+  navigator:{ vibrate:()=>{} },
   matchMedia:()=>({ matches:true, addEventListener:()=>{} }) };
 ctx.window=ctx; ctx.self=ctx;
 vm.createContext(ctx);
@@ -73,6 +78,9 @@ assert.equal(document.documentElement.dataset.theme,'escuro','sistema escuro apl
 // objetivo hipertrofia -> A-D
 document.querySelectorAll('[data-goal]').find(b=>b.dataset.goal==='hipertrofia').click();
 assert.equal(state().workouts.length,4);
+await new Promise(r=>setTimeout(r,10));
+assert.equal(getEl('modal-title').textContent,'Treinos carregados','modal próprio, sem alert nativo');
+getEl('modal-confirm').click(); await new Promise(r=>setTimeout(r,10));
 // água + peso
 getEl('agua-input').value='500'; getEl('agua-add').click();
 getEl('peso-input').value='66,5'; getEl('peso-save').click();
@@ -98,6 +106,9 @@ assert.equal(h.workoutId,'w-hipertrofia-A');
 assert.equal(store['treino-kmz-session-v1'],undefined,'sessão limpa ao finalizar');
 assert.match(getEl('history-list').innerHTML,/foi bem/,'observação visível no histórico');
 assert.match(getEl('history-list').innerHTML,/descanso real 1s/,'descanso real visível no histórico');
+await new Promise(r=>setTimeout(r,10));
+assert.equal(getEl('modal-title').textContent,'Treino salvo');
+getEl('modal-confirm').click(); await new Promise(r=>setTimeout(r,10));
 // água: negativo corrige lançamento errado, sem ficar abaixo de zero
 getEl('agua-input').value='-200'; getEl('agua-add').click();
 assert.equal(Object.values(state().water)[0],300);
@@ -115,6 +126,11 @@ getEl('cor-input').value='#ff00ff'; getEl('cor-input').dispatch('input');
 assert.equal(state().color,'#ff00ff');
 getEl('theme-quick').click();
 assert.equal(document.documentElement.dataset.theme,'escuro');
-assert.ok(alerts.length>=1);
+await new Promise(r=>setTimeout(r,10));
+assert.equal(getEl('modal-title').textContent,'Perfil salvo','modal próprio no lugar do alert nativo');
+assert.ok(!getEl('modal-backdrop').classList.contains('hidden'),'modal visível');
+getEl('modal-confirm').click();
+await new Promise(r=>setTimeout(r,10));
+assert.ok(getEl('modal-backdrop').classList.contains('hidden'),'modal fecha no Entendi');
 
 });

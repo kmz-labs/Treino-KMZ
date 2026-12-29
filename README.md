@@ -12,7 +12,10 @@ testes. Lançamento alvo: Android 10/01/2027.
 - Histórico de sessões (com observação e descanso real), água do dia e peso
 - Treino em andamento sobrevive a fechar o app e é restaurado ao reabrir
 - Aparência do usuário: modo claro, escuro ou sistema, cores prontas e cor
-  livre, com contraste legível garantido nos dois modos
+  livre aplicada em toda a interface (topo, fundos, botões, menu e barra de
+  status), com contraste legível garantido nos dois modos
+- Diálogos próprios do app em pt-BR (sem confirm/alert nativos) e aba
+  Créditos com criador, versão e copyright
 - Offline, sem conta: dados ficam só no aparelho
 
 Treino sugerido não substitui acompanhamento de profissional de educação

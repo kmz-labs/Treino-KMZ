@@ -67,24 +67,52 @@
   }
   const toHex = c => '#' + [c.r, c.g, c.b].map(v =>
     Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mix = (hexA, hexB, amount) => {
+    const a = hexToRgb(hexA) || { r: 0, g: 0, b: 0 };
+    const b = hexToRgb(hexB) || { r: 0, g: 0, b: 0 };
+    return toHex({ r: a.r + (b.r - a.r) * amount,
+      g: a.g + (b.g - a.g) * amount, b: a.b + (b.b - a.b) * amount });
+  };
   // Cor livre do usuário; texto sobre ela e variante de leitura ajustam
   // para o fundo claro ou escuro, sempre com contraste >= 4.5.
   function themeFor(hex, mode) {
     const rgb = hexToRgb(hex) || { r: 21, g: 128, b: 61 };
     const norm = toHex(rgb);
+    const dark = mode === 'escuro';
     const onAccent = contrastRatio(norm, '#ffffff') >= contrastRatio(norm, '#000000') ? '#ffffff' : '#000000';
-    const bg = mode === 'escuro' ? '#222823' : '#f7f9f7'; // pior superfície real (card/surface)
+    // Toda a interface nasce da cor escolhida: fundos, superfícies, texto,
+    // bordas e topo são misturas dela com neutros do modo claro/escuro.
+    // Assim trocar a cor não deixa restos do verde original em nenhum canto.
+    const palette = dark ? {
+      bg: mix(norm, '#0c0e12', 0.93), card: mix(norm, '#161a20', 0.92),
+      surface: mix(norm, '#20242c', 0.90), input: mix(norm, '#11141a', 0.93),
+      text: mix(norm, '#f4f6f8', 0.92), muted: mix(norm, '#aeb6c0', 0.82),
+      line: mix(norm, '#313842', 0.75)
+    } : {
+      bg: mix(norm, '#f2f4f7', 0.94), card: mix(norm, '#ffffff', 0.98),
+      surface: mix(norm, '#f6f7f9', 0.94), input: mix(norm, '#ffffff', 0.98),
+      text: mix(norm, '#161a20', 0.88), muted: mix(norm, '#525d69', 0.80),
+      line: mix(norm, '#d2d9e1', 0.78)
+    };
+    // Topo/status: versão escura e saturada da cor escolhida, com texto
+    // branco legível (>= 4.5) mesmo para cores claras como amarelo.
+    let header2 = mix(norm, '#000000', 0.25), guardH = 0;
+    while (contrastRatio(header2, '#ffffff') < 4.5 && guardH++ < 40)
+      header2 = mix(header2, '#000000', 0.12);
+    const header = mix(header2, '#000000', 0.35);
+    const bg = palette.surface; // pior superfície real para texto de destaque
     let text = norm, guard = 0;
     const cur = { ...rgb };
     while (contrastRatio(text, bg) < 4.5 && guard++ < 60) {
-      if (mode === 'escuro') { // clareia em direção ao branco
+      if (dark) { // clareia em direção ao branco
         cur.r += (255 - cur.r) * 0.12; cur.g += (255 - cur.g) * 0.12; cur.b += (255 - cur.b) * 0.12;
       } else {
         cur.r *= 0.9; cur.g *= 0.9; cur.b *= 0.9;
       }
       text = toHex(cur);
     }
-    return { accent: norm, onAccent, accentText: text };
+    return { accent: norm, onAccent, accentText: text,
+      header, header2, onHeader: '#ffffff', ...palette };
   }
   // Data local (não UTC): à noite no Brasil o dia não pode virar antes da hora.
   function localDateKey(d) {

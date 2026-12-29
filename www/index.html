@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#12241a">
+<meta name="theme-color" content="#0b3d20">
 <title>Treino KMZ</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
@@ -90,11 +90,26 @@
       <label>Ou escolha qualquer cor<input id="cor-input" type="color" value="#15803d"></label>
       <button id="cor-reset" class="btn full" type="button">Voltar ao verde KMZ</button>
     </div>
+  </section>
+
+  <section id="view-creditos" role="tabpanel" aria-label="Créditos" class="view hidden">
+    <div class="card credits-hero">
+      <img src="icon.svg" alt="" class="credits-logo">
+      <h2>Treino KMZ</h2>
+      <p class="muted">Seu treino, seu ritmo. Offline, sem conta.</p>
+      <p><span class="version-pill">Versão 0.4.0</span></p>
+    </div>
     <div class="card">
       <h2>Créditos</h2>
-      <p><strong>Treino KMZ</strong> — KMZ, por Kauã Mazur dos Reis.</p>
-      <p class="muted">Dados ficam só neste aparelho, sem conta e sem servidor. Suporte: kmzsuportt1@gmail.com</p>
-      <p class="muted">O app registra e sugere; não diagnostica nem prescreve.</p>
+      <p>Criado por <strong>Kauã Mazur dos Reis</strong>, da <strong>KMZ</strong>.</p>
+      <p>Suporte e ideias: <a href="mailto:kmzsuportt1@gmail.com">kmzsuportt1@gmail.com</a></p>
+      <p class="muted">Seus dados de perfil, treinos, histórico, água e peso ficam só neste aparelho, sem conta e sem servidor.</p>
+      <p class="muted">Treino sugerido não substitui acompanhamento de profissional de educação física. O app registra e sugere; não diagnostica nem prescreve.</p>
+    </div>
+    <div class="card">
+      <h2>Copyright</h2>
+      <p><strong>© 2026 Kauã Mazur dos Reis / KMZ.</strong><br>Todos os direitos reservados.</p>
+      <p class="muted">Licença proprietária KMZ: uso pessoal do app permitido; copiar o código, redistribuir ou vender sem permissão escrita do autor, não.</p>
     </div>
   </section>
 </main>
@@ -104,7 +119,20 @@
   <button type="button" role="tab" data-view="treinos" aria-selected="false"><span class="tab-icon" aria-hidden="true">🏋</span>Treinos</button>
   <button type="button" role="tab" data-view="historico" aria-selected="false"><span class="tab-icon" aria-hidden="true">◷</span>Histórico</button>
   <button type="button" role="tab" data-view="perfil" aria-selected="false"><span class="tab-icon" aria-hidden="true">○</span>Perfil</button>
+  <button type="button" role="tab" data-view="creditos" aria-selected="false"><span class="tab-icon" aria-hidden="true">©</span>Créditos</button>
 </nav>
+
+<div id="modal-backdrop" class="modal-backdrop hidden">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-message">
+    <div class="modal-icon" id="modal-icon" aria-hidden="true">?</div>
+    <h2 id="modal-title"></h2>
+    <p id="modal-message"></p>
+    <div class="modal-actions">
+      <button type="button" id="modal-cancel" class="btn">Cancelar</button>
+      <button type="button" id="modal-confirm" class="btn primary">Entendi</button>
+    </div>
+  </div>
+</div>
 
 <script src="cordova.js"></script>
 <script src="js/data.js"></script>

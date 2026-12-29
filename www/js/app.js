@@ -5,7 +5,8 @@ const SESSION_KEY = 'treino-kmz-session-v1';
 let saveWarned = false;
 function warnSave() {
   if (saveWarned) return; saveWarned = true;
-  alert('Não consegui salvar neste aparelho (armazenamento cheio ou bloqueado). O que você fez agora pode não ficar guardado.');
+  noticeDialog('Não consegui salvar',
+    'O armazenamento deste aparelho está cheio ou bloqueado. O que você fez agora pode não ficar guardado.', '!');
 }
 const today = () => T.localDateKey(new Date());
 let state = load();
@@ -36,6 +37,74 @@ function loadSession() {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// Modal próprio do app (nada de confirm/alert nativos do Android):
+// bonito, em pt-BR, com a cor do tema, foco preso e Esc/toque fora = cancelar.
+let modalChain = Promise.resolve();
+function showModal({ title, message, confirmText = 'Entendi', cancelText = null,
+                     danger = false, icon = '?' }) {
+  const run = () => new Promise(resolve => {
+    const backdrop = $('modal-backdrop'), box = backdrop.querySelector('.modal');
+    const btnOk = $('modal-confirm'), btnCancel = $('modal-cancel');
+    const previousFocus = document.activeElement;
+    $('modal-title').textContent = title;
+    $('modal-message').textContent = message;
+    $('modal-icon').textContent = icon;
+    box.classList.toggle('danger', !!danger);
+    btnOk.textContent = confirmText;
+    btnOk.classList.toggle('danger', !!danger);
+    btnCancel.textContent = cancelText || 'Cancelar';
+    btnCancel.classList.toggle('hidden', !cancelText);
+    backdrop.querySelector('.modal-actions').classList.toggle('single', !cancelText);
+    backdrop.classList.remove('hidden');
+    if (document.body && document.body.classList) document.body.classList.add('modal-open');
+    let done = false;
+    const finish = value => {
+      if (done) return; done = true;
+      backdrop.classList.add('hidden');
+      if (document.body && document.body.classList) document.body.classList.remove('modal-open');
+      btnOk.removeEventListener('click', onOk);
+      btnCancel.removeEventListener('click', onCancel);
+      backdrop.removeEventListener('click', onBackdrop);
+      if (document.removeEventListener) document.removeEventListener('keydown', onKey, true);
+      if (previousFocus && previousFocus.focus) previousFocus.focus();
+      resolve(value);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = e => { if (e.target === backdrop) finish(false); };
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      else if (e.key === 'Tab') {
+        const focusables = cancelText ? [btnCancel, btnOk] : [btnOk];
+        const i = focusables.indexOf(document.activeElement);
+        e.preventDefault();
+        const next = e.shiftKey
+          ? focusables[(i <= 0 ? focusables.length : i) - 1]
+          : focusables[(i + 1) % focusables.length];
+        if (next.focus) next.focus();
+      }
+    };
+    btnOk.addEventListener('click', onOk);
+    btnCancel.addEventListener('click', onCancel);
+    backdrop.addEventListener('click', onBackdrop);
+    if (document.addEventListener) document.addEventListener('keydown', onKey, true);
+    const first = danger && cancelText ? btnCancel : btnOk;
+    if (first.focus) first.focus();
+  });
+  modalChain = modalChain.then(run, run);
+  return modalChain;
+}
+const confirmDialog = (title, message, confirmText, danger = false) =>
+  showModal({ title, message, confirmText, cancelText: 'Cancelar', danger, icon: danger ? '!' : '?' });
+let lastNotice = { key: '', at: 0 };
+const noticeDialog = (title, message, icon = '✓') => {
+  const key = title + '|' + message;
+  if (key === lastNotice.key && Date.now() - lastNotice.at < 1500)
+    return Promise.resolve(true);
+  lastNotice = { key, at: Date.now() };
+  return showModal({ title, message, confirmText: 'Entendi', icon });
+};
+
 const systemDark = () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
 function applyAppearance() {
   const mode = T.resolveMode(state.mode, systemDark());
@@ -45,8 +114,18 @@ function applyAppearance() {
   root.setProperty('--accent', th.accent);
   root.setProperty('--on-accent', th.onAccent);
   root.setProperty('--accent-text', th.accentText);
+  root.setProperty('--header', th.header);
+  root.setProperty('--header-2', th.header2);
+  root.setProperty('--on-header', th.onHeader);
+  root.setProperty('--bg', th.bg);
+  root.setProperty('--card', th.card);
+  root.setProperty('--surface', th.surface);
+  root.setProperty('--input', th.input);
+  root.setProperty('--text', th.text);
+  root.setProperty('--muted', th.muted);
+  root.setProperty('--line', th.line);
   const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', mode === 'escuro' ? '#0b120d' : '#12241a');
+  if (meta) meta.setAttribute('content', th.header);
   $('cor-input').value = th.accent;
   document.querySelectorAll('[data-mode]').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
@@ -91,15 +170,15 @@ function renderGoals() {
   $('goal-list').innerHTML = Object.entries(T.GOALS).map(([k, g]) =>
     '<button class="goal" data-goal="' + k + '"><strong>' + esc(g.label) + '</strong><span>' +
     esc(g.desc) + ' Treinos A, B, C e D.</span></button>').join('');
-  document.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-goal]').forEach(b => b.addEventListener('click', async () => {
     const novos = T.cloneWorkouts(b.dataset.goal);
     const ids0 = new Set(novos.map(w => w.id));
     if (state.workouts.some(w => ids0.has(w.id)) &&
-        !confirm('Você já tem os treinos A–D desse objetivo (talvez editados). Substituir pelos sugeridos originais?')) return;
+        !await confirmDialog('Substituir treinos?', 'Você já tem os treinos A–D desse objetivo (talvez editados). Substituir pelos sugeridos originais?', 'Substituir')) return;
     const ids = new Set(novos.map(w => w.id));
     state.workouts = state.workouts.filter(w => !ids.has(w.id)).concat(novos);
     save(); renderAll();
-    alert('Treinos A, B, C e D de "' + T.GOALS[b.dataset.goal].label + '" carregados. Você pode editar cada exercício abaixo.');
+    noticeDialog('Treinos carregados', 'Treinos A, B, C e D de "' + T.GOALS[b.dataset.goal].label + '" carregados. Você pode editar cada exercício abaixo.');
   }));
 }
 
@@ -142,17 +221,18 @@ function renderWorkouts() {
     const [wi, ei] = b.dataset.delEx.split(':').map(Number);
     state.workouts[wi].exercises.splice(ei, 1); save(); renderAll();
   }));
-  document.querySelectorAll('[data-del-w]').forEach(b => b.addEventListener('click', () => {
-    if (confirm('Apagar este treino? O histórico continua guardado.')) {
+  document.querySelectorAll('[data-del-w]').forEach(b => b.addEventListener('click', async () => {
+    if (await confirmDialog('Apagar treino?', 'Apagar este treino? O histórico continua guardado.', 'Apagar', true)) {
       state.workouts.splice(Number(b.dataset.delW), 1); save(); renderAll();
     }
   }));
 }
 
-function startSession(wi) {
+async function startSession(wi) {
   const w = state.workouts[wi];
-  if (!w || !w.exercises.length) { alert('Esse treino está sem exercícios. Adicione pelo menos um em Treinos.'); return; }
-  if (session && !confirm('Já há um treino em andamento. Começar outro e descartar o atual sem salvar?')) return;
+  if (!w || !w.exercises.length) { noticeDialog('Treino sem exercícios', 'Esse treino está sem exercícios. Adicione pelo menos um em Treinos.', '!'); return; }
+  if (session && session.nome === w.nome && Date.now() - (session.startedAt || 0) < 1000) return;
+  if (session && !await confirmDialog('Descartar treino atual?', 'Já há um treino em andamento. Começar outro e descartar o atual sem salvar?', 'Descartar', true)) return;
   stopTimer(true);
   session = { nome: w.nome, data: today(), startedAt: Date.now(),
     workoutId: w.id || '', objetivo: w.objetivo || '', currentEx: 0,
@@ -233,8 +313,10 @@ function renderSession() {
   $('timer-start').addEventListener('click', startTimer);
   $('timer-stop').addEventListener('click', () => stopTimer(false)); // evento do clique não pode virar 'silent'
   $('session-finish').addEventListener('click', finishSession);
-  $('session-cancel').addEventListener('click', () => {
-    if (confirm('Cancelar o treino sem salvar?')) { stopTimer(true); session = null; saveSession(); renderSession(); }
+  $('session-cancel').addEventListener('click', async () => {
+    if (await confirmDialog('Cancelar treino?', 'Cancelar o treino sem salvar?', 'Cancelar treino', true)) {
+      stopTimer(true); session = null; saveSession(); renderSession();
+    }
   });
 }
 
@@ -275,11 +357,14 @@ function stopTimer(silent) {
     }
   }
 }
-function finishSession() {
-  if (!session) return; // toque duplo não duplica histórico
+let finishing = false;
+async function finishSession() {
+  if (!session || finishing) return;
+  finishing = true;
+  try {
   collectSessionInputs();
   const feitas = session.exercises.reduce((n, e) => n + e.sets.filter(x => x.done).length, 0);
-  if (!feitas && !confirm('Nenhuma série marcada como feita. Salvar mesmo assim no histórico?')) return;
+  if (!feitas && !await confirmDialog('Salvar sem séries feitas?', 'Nenhuma série marcada como feita. Salvar mesmo assim no histórico?', 'Salvar mesmo assim')) return;
   if (timer) { // finalizar durante o descanso registra o tempo real, não descarta
     const sec = Math.min(3600, Math.floor((Date.now() - timer.t0) / 1000));
     clearInterval(timer); timer = null;
@@ -291,7 +376,8 @@ function finishSession() {
   delete session.startedAt; delete session.currentEx;
   state.history.unshift(session);
   session = null; saveSession(); save(); renderAll(); renderSession();
-  alert('Treino salvo no histórico. Bom trabalho!');
+  noticeDialog('Treino salvo', 'Treino salvo no histórico. Bom trabalho!');
+  } finally { finishing = false; }
 }
 
 function renderHistory() {
@@ -321,8 +407,8 @@ function renderHistory() {
         (e.observacao ? ' · “' + esc(e.observacao) + '”' : ''); }).join('<br>') +
       '</span><br><button type="button" class="btn danger" data-del-hist="' + i + '">Apagar esta sessão</button></div>';
   }).join('') : '<p class="muted">Nenhuma sessão ainda.</p>';
-  document.querySelectorAll('[data-del-hist]').forEach(b => b.addEventListener('click', () => {
-    if (confirm('Apagar esta sessão do histórico? Não tem desfazer.')) {
+  document.querySelectorAll('[data-del-hist]').forEach(b => b.addEventListener('click', async () => {
+    if (await confirmDialog('Apagar sessão?', 'Apagar esta sessão do histórico? Não tem desfazer.', 'Apagar', true)) {
       state.history.splice(Number(b.dataset.delHist), 1); save(); renderAll();
     }
   }));
@@ -331,8 +417,8 @@ function renderHistory() {
     ? pesos.map(([d, p]) => '<div class="history-item">' + esc(d) + ' — <strong>' + esc(p) + ' kg</strong> ' +
         '<button type="button" class="icon-btn" data-del-weight="' + esc(d) + '" aria-label="Apagar peso de ' + esc(d) + '">✕</button></div>').join('')
     : '<p class="muted">Nenhum peso registrado.</p>';
-  document.querySelectorAll('[data-del-weight]').forEach(b => b.addEventListener('click', () => {
-    if (confirm('Apagar o peso de ' + b.dataset.delWeight + '?')) {
+  document.querySelectorAll('[data-del-weight]').forEach(b => b.addEventListener('click', async () => {
+    if (await confirmDialog('Apagar peso?', 'Apagar o peso de ' + b.dataset.delWeight + '?', 'Apagar', true)) {
       delete state.weights[b.dataset.delWeight]; save(); renderAll();
     }
   }));
@@ -363,13 +449,13 @@ document.querySelectorAll('[data-agua]').forEach(b => b.addEventListener('click'
 }));
 $('agua-add').addEventListener('click', () => {
   const v = Math.round(Number($('agua-input').value));
-  if (!v || v < -10000 || v > 10000) { alert('Informe a água em ml (ex.: 500). Para corrigir um lançamento errado, use negativo (ex.: -500).'); return; }
+  if (!v || v < -10000 || v > 10000) { noticeDialog('Água inválida', 'Informe a água em ml (ex.: 500). Para corrigir um lançamento errado, use negativo (ex.: -500).', '!'); return; }
   state.water[today()] = Math.max(0, (state.water[today()] || 0) + v);
   $('agua-input').value = ''; save(); renderHoje();
 });
 $('peso-save').addEventListener('click', () => {
   const v = Number(String($('peso-input').value).replace(',', '.'));
-  if (!v || v < 20 || v > 400) { alert('Informe um peso válido em kg.'); return; }
+  if (!v || v < 20 || v > 400) { noticeDialog('Peso inválido', 'Informe um peso válido em kg.', '!'); return; }
   state.weights[today()] = v; state.profile.peso = v;
   $('peso-input').value = ''; save(); renderAll();
 });
@@ -388,12 +474,12 @@ $('perfil-save').addEventListener('click', () => {
   const aguaMeta = $('perfil-agua-meta').value === '' ? 2800 : Number($('perfil-agua-meta').value);
   if ((altura && (altura < 0.5 || altura > 2.6)) || (peso && (peso < 20 || peso > 400)) ||
       (idade && (idade < 5 || idade > 120)) || !(aguaMeta >= 500 && aguaMeta <= 10000)) {
-    alert('Confira altura, peso, idade e meta de água (500 a 10000 ml): algum valor parece errado.'); return;
+    noticeDialog('Confira o perfil', 'Confira altura, peso, idade e meta de água (500 a 10000 ml): algum valor parece errado.', '!'); return;
   }
   state.profile = { altura, peso, idade, aguaMeta };
   if (peso) state.weights[today()] = peso; // peso do perfil também é o registro de hoje
   profileDirty = false;
-  save(); renderAll(); alert('Perfil salvo neste aparelho.');
+  save(); renderAll(); noticeDialog('Perfil salvo', 'Perfil salvo neste aparelho.');
 });
 $('cor-input').addEventListener('input', e => { state.color = e.target.value; applyAppearance(); save(); });
 $('cor-reset').addEventListener('click', () => { state.color = '#15803d'; applyAppearance(); save(); });
