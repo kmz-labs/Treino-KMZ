@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
+        xmlns:android="http://schemas.android.com/apk/res/android"
+        id="com.kmz.systembars"
+        version="1.0.0">
+  <name>KMZ System Bars</name>
+  <description>Barras do sistema Android seguindo a cor e o modo claro/escuro do tema KMZ.</description>
+  <license>Proprietary — © 2026 Kauã Mazur dos Reis / KMZ</license>
+  <engines>
+    <engine name="cordova-android" version=">=15.0.0" />
+  </engines>
+  <js-module src="www/system-bars.js" name="KMZSystemBars">
+    <clobbers target="KMZSystemBars" />
+  </js-module>
+  <platform name="android">
+    <config-file target="res/xml/config.xml" parent="/*">
+      <feature name="KMZSystemBars">
+        <param name="android-package" value="com.kmz.treino.KMZSystemBars" />
+        <param name="onload" value="true" />
+      </feature>
+    </config-file>
+    <source-file src="src/android/KMZSystemBars.java"
+                 target-dir="src/com/kmz/treino" />
+  </platform>
+</plugin>

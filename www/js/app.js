@@ -126,6 +126,17 @@ function applyAppearance() {
   root.setProperty('--line', th.line);
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', th.header);
+  // Barras do Android seguem o tema: superior na cor do topo, inferior
+  // na cor do menu (card), com contraste de ícones pelo modo/cor.
+  // Edge-to-edge pinta via CSS safe-area; isto ajusta ícones e Android antigo.
+  try {
+    if (window.statusbar && window.statusbar.setBackgroundColor)
+      window.statusbar.setBackgroundColor(th.header);
+  } catch (e) { /* fora do Cordova */ }
+  try {
+    if (window.KMZSystemBars && window.KMZSystemBars.setColors)
+      window.KMZSystemBars.setColors(th.header, th.card);
+  } catch (e) { /* fora do Cordova */ }
   $('cor-input').value = th.accent;
   document.querySelectorAll('[data-mode]').forEach(b =>
     b.setAttribute('aria-pressed', String(b.dataset.mode === state.mode)));
@@ -500,6 +511,12 @@ if (window.matchMedia) {
 ['perfil-altura', 'perfil-peso', 'perfil-idade', 'perfil-agua-meta'].forEach(id =>
   $(id).addEventListener('input', () => { profileDirty = true; }));
 
+// Cordova pronto ou app retomado: reaplica cor/modo nas barras do sistema
+// (o Cordova pode restaurar as cores dele ao retomar).
+if (document.addEventListener) {
+  document.addEventListener('deviceready', applyAppearance, false);
+  document.addEventListener('resume', applyAppearance, false);
+}
 renderSwatches();
 applyAppearance();
 renderAll();

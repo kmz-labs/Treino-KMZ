@@ -69,12 +69,17 @@ const ctx={ console, setInterval, clearInterval, Date, JSON, Math, Number, Strin
   document, localStorage:{ getItem:k=>store[k]??null, setItem:(k,v)=>{store[k]=v;}, removeItem:k=>{delete store[k];} },
   navigator:{ vibrate:()=>{} },
   matchMedia:()=>({ matches:true, addEventListener:()=>{} }) };
+const barCalls={status:[],system:[]};
+ctx.statusbar={setBackgroundColor:c=>barCalls.status.push(c)};
+ctx.KMZSystemBars={setColors:(s,n)=>barCalls.system.push([s,n])};
 ctx.window=ctx; ctx.self=ctx;
 vm.createContext(ctx);
 vm.runInContext(readFileSync(root+'js/data.js','utf8'),ctx);
 vm.runInContext(readFileSync(root+'js/app.js','utf8'),ctx);
 const state=()=>JSON.parse(store['treino-kmz-v1']);
 assert.equal(document.documentElement.dataset.theme,'escuro','sistema escuro aplicado');
+assert.ok(barCalls.status.length && barCalls.system.length,'barras do sistema recebem a cor do tema');
+assert.equal(barCalls.status.at(-1),barCalls.system.at(-1)[0],'barra superior na cor do topo');
 // objetivo hipertrofia -> A-D
 document.querySelectorAll('[data-goal]').find(b=>b.dataset.goal==='hipertrofia').click();
 assert.equal(state().workouts.length,4);
@@ -126,6 +131,7 @@ getEl('cor-input').value='#ff00ff'; getEl('cor-input').dispatch('input');
 assert.equal(state().color,'#ff00ff');
 getEl('theme-quick').click();
 assert.equal(document.documentElement.dataset.theme,'escuro');
+assert.ok(barCalls.system.at(-1)[0].startsWith('#'),'barras reaplicadas ao trocar modo/cor');
 await new Promise(r=>setTimeout(r,10));
 assert.equal(getEl('modal-title').textContent,'Perfil salvo','modal próprio no lugar do alert nativo');
 assert.ok(!getEl('modal-backdrop').classList.contains('hidden'),'modal visível');
