@@ -15,12 +15,29 @@
     <icon src="www/icon.svg" />
     <platform name="android">
         <preference name="AndroidWindowSplashScreenAnimatedIcon" value="www/icon.svg" />
-        <icon density="ldpi" src="res/android/icon-36-ldpi.png" />
-        <icon density="mdpi" src="res/android/icon-48-mdpi.png" />
-        <icon density="hdpi" src="res/android/icon-72-hdpi.png" />
-        <icon density="xhdpi" src="res/android/icon-96-xhdpi.png" />
-        <icon density="xxhdpi" src="res/android/icon-144-xxhdpi.png" />
-        <icon density="xxxhdpi" src="res/android/icon-192-xxxhdpi.png" />
+        <!-- Ícone do launcher completo: src = legacy (pré-API 26),
+             foreground/background = adaptativo (API 26+, o que o launcher
+             moderno mostra; sem isso ele cai no legacy e pode mostrar o
+             ícone antigo/mascarado), ic_launcher_round = redondo.
+             PNGs foreground/background/round são gerados de
+             res/android/icon-data.json pelo check (npm run check) antes do
+             cordova prepare; os legacy vêm do icon.svg no workflow. -->
+        <icon density="ldpi" src="res/android/icon-36-ldpi.png" foreground="res/android/icon-foreground-81-ldpi.png" background="res/android/icon-background-81-ldpi.png" />
+        <icon density="mdpi" src="res/android/icon-48-mdpi.png" foreground="res/android/icon-foreground-108-mdpi.png" background="res/android/icon-background-108-mdpi.png" />
+        <icon density="hdpi" src="res/android/icon-72-hdpi.png" foreground="res/android/icon-foreground-162-hdpi.png" background="res/android/icon-background-162-hdpi.png" />
+        <icon density="xhdpi" src="res/android/icon-96-xhdpi.png" foreground="res/android/icon-foreground-216-xhdpi.png" background="res/android/icon-background-216-xhdpi.png" />
+        <icon density="xxhdpi" src="res/android/icon-144-xxhdpi.png" foreground="res/android/icon-foreground-324-xxhdpi.png" background="res/android/icon-background-324-xxhdpi.png" />
+        <icon density="xxxhdpi" src="res/android/icon-192-xxxhdpi.png" foreground="res/android/icon-foreground-432-xxxhdpi.png" background="res/android/icon-background-432-xxxhdpi.png" />
+        <resource-file src="res/android/icon-round-36-ldpi.png" target="app/src/main/res/mipmap-ldpi/ic_launcher_round.png" />
+        <resource-file src="res/android/icon-round-48-mdpi.png" target="app/src/main/res/mipmap-mdpi/ic_launcher_round.png" />
+        <resource-file src="res/android/icon-round-72-hdpi.png" target="app/src/main/res/mipmap-hdpi/ic_launcher_round.png" />
+        <resource-file src="res/android/icon-round-96-xhdpi.png" target="app/src/main/res/mipmap-xhdpi/ic_launcher_round.png" />
+        <resource-file src="res/android/icon-round-144-xxhdpi.png" target="app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png" />
+        <resource-file src="res/android/icon-round-192-xxxhdpi.png" target="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" />
+        <resource-file src="res/android/icon_round.xml" target="app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml" />
+        <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application">
+            <application android:roundIcon="@mipmap/ic_launcher_round" />
+        </edit-config>
     </platform>
     <plugin name="com.kmz.systembars" spec="./plugins/kmz-system-bars" />
 </widget>

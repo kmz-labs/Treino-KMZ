@@ -1,6 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const need = ['www/index.html', 'www/css/app.css', 'www/js/data.js', 'www/js/app.js',
-  'www/icon.svg', 'res/android/icon.svg', 'config.xml', 'package.json', 'LICENSE', 'README.md',
+  'www/icon.svg', 'res/android/icon.svg', 'res/android/icon-data.json', 'res/android/icon_round.xml',
+  'config.xml', 'package.json', 'LICENSE', 'README.md',
   'plugins/kmz-system-bars/plugin.xml', 'plugins/kmz-system-bars/package.json',
   'plugins/kmz-system-bars/www/system-bars.js',
   'plugins/kmz-system-bars/src/android/KMZSystemBars.java'];
@@ -37,4 +38,37 @@ if (/\b(alert|confirm|prompt)\s*\(/.test(app)) { console.error('app.js com diál
 for (const s of ['applyAppearance', 'normalizeState', 'localDateKey', 'collectSessionInputs', 'confirmDialog', 'noticeDialog',
   'KMZSystemBars.setColors', 'statusbar.setBackgroundColor', "'deviceready'", "'resume'"])
   if (!app.includes(s)) { console.error('app.js sem:', s); process.exit(1); }
+
+// Ícone adaptativo/redondo: materializa os PNGs de icon-data.json em
+// res/android/ (o cordova prepare copia daí; sem foreground/background no
+// config.xml o Android moderno não gera ícone adaptativo e o launcher
+// mostra o legacy mascarado/antigo). Roda no check, antes do prepare.
+{
+  const data = JSON.parse(readFileSync('res/android/icon-data.json', 'utf8'));
+  const dens = [['ldpi',36,81],['mdpi',48,108],['hdpi',72,162],['xhdpi',96,216],['xxhdpi',144,324],['xxxhdpi',192,432]];
+  for (const [d, legacy, adapt] of dens) {
+    for (const [name, size] of [[`icon-foreground-${adapt}-${d}.png`, adapt],
+                                [`icon-background-${adapt}-${d}.png`, adapt],
+                                [`icon-round-${legacy}-${d}.png`, legacy]]) {
+      if (!data[name]) { console.error('icon-data.json sem', name); process.exit(1); }
+      const png = Buffer.from(data[name], 'base64');
+      if (png.readUInt32BE(16) !== size || png.readUInt32BE(20) !== size) {
+        console.error(name, 'não é', size + 'x' + size); process.exit(1);
+      }
+      writeFileSync('res/android/' + name, png);
+    }
+    for (const s of [`foreground="res/android/icon-foreground-${adapt}-${d}.png"`,
+                     `background="res/android/icon-background-${adapt}-${d}.png"`,
+                     `src="res/android/icon-${legacy}-${d}.png"`,
+                     `mipmap-${d}/ic_launcher_round.png`])
+      if (!config.includes(s)) { console.error('config.xml sem ícone:', s); process.exit(1); }
+  }
+  for (const s of ['android:roundIcon="@mipmap/ic_launcher_round"',
+                   'mipmap-anydpi-v26/ic_launcher_round.xml'])
+    if (!config.includes(s)) { console.error('config.xml sem roundIcon:', s); process.exit(1); }
+  const roundXml = readFileSync('res/android/icon_round.xml', 'utf8');
+  for (const s of ['<adaptive-icon', '@mipmap/ic_launcher_foreground', '@mipmap/ic_launcher_background'])
+    if (!roundXml.includes(s)) { console.error('icon_round.xml sem', s); process.exit(1); }
+}
+
 console.log('check estático OK');
