@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone adaptativo redondo: mesmas camadas do ic_launcher gerado pelo
-     Cordova (foreground/background do config.xml), para launchers que
-     pedem android:roundIcon. O fallback pré-API 26 é o PNG circular
-     ic_launcher_round de cada densidade. -->
+<!-- Ícone adaptativo redondo (ic_launcher_kmz_round): mesmas camadas do
+     ic_launcher_kmz, para launchers que pedem android:roundIcon.
+     O fallback pré-API 26 é o PNG circular ic_launcher_kmz_round de
+     cada densidade. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_background" />
-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <background android:drawable="@mipmap/ic_launcher_kmz_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_kmz_foreground" />
 </adaptive-icon>

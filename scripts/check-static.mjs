@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 const need = ['www/index.html', 'www/css/app.css', 'www/js/data.js', 'www/js/app.js',
-  'www/icon.svg', 'res/android/icon.svg', 'res/android/icon-data.json', 'res/android/icon_round.xml',
+  'www/icon.svg', 'res/android/icon.svg', 'res/android/icon-data.json', 'res/android/icon_round.xml', 'res/android/icon_kmz.xml',
   'config.xml', 'package.json', 'LICENSE', 'README.md',
   'plugins/kmz-system-bars/plugin.xml', 'plugins/kmz-system-bars/package.json',
   'plugins/kmz-system-bars/www/system-bars.js',
@@ -39,7 +39,7 @@ for (const s of ['applyAppearance', 'normalizeState', 'localDateKey', 'collectSe
   'KMZSystemBars.setColors', 'statusbar.setBackgroundColor', "'deviceready'", "'resume'"])
   if (!app.includes(s)) { console.error('app.js sem:', s); process.exit(1); }
 
-// Ícone adaptativo/redondo: materializa os PNGs de icon-data.json em
+// Ícone adaptativo/redondo ic_launcher_kmz: materializa os PNGs de icon-data.json em
 // res/android/ (o cordova prepare copia daí; sem foreground/background no
 // config.xml o Android moderno não gera ícone adaptativo e o launcher
 // mostra o legacy mascarado/antigo). Roda no check, antes do prepare.
@@ -60,15 +60,36 @@ for (const s of ['applyAppearance', 'normalizeState', 'localDateKey', 'collectSe
     for (const s of [`foreground="res/android/icon-foreground-${adapt}-${d}.png"`,
                      `background="res/android/icon-background-${adapt}-${d}.png"`,
                      `src="res/android/icon-${legacy}-${d}.png"`,
-                     `mipmap-${d}/ic_launcher_round.png`])
-      if (!config.includes(s)) { console.error('config.xml sem ícone:', s); process.exit(1); }
+                     `mipmap-${d}/ic_launcher_kmz.png`,
+                     `mipmap-${d}/ic_launcher_kmz_round.png`,
+                     `mipmap-${d}-v26/ic_launcher_kmz_foreground.png`,
+                     `mipmap-${d}-v26/ic_launcher_kmz_background.png`])
+      if (!config.includes(s)) { console.error('config.xml sem icone:', s); process.exit(1); }
   }
-  for (const s of ['android:roundIcon="@mipmap/ic_launcher_round"',
+  // Nome novo do recurso (0.4.4): manifesto aponta p/ ic_launcher_kmz e
+  // nenhum target/referencia volta ao ic_launcher antigo (cache do
+  // launcher). Os <icon> do Cordova geram ic_launcher* no prepare, mas o
+  // workflow apaga esses arquivos e confere o APK final.
+  for (const s of ['android:icon="@mipmap/ic_launcher_kmz"',
+                   'android:roundIcon="@mipmap/ic_launcher_kmz_round"',
+                   'mipmap-anydpi-v26/ic_launcher_kmz.xml',
+                   'mipmap-anydpi-v26/ic_launcher_kmz_round.xml'])
+    if (!config.includes(s)) { console.error('config.xml sem ic_launcher_kmz:', s); process.exit(1); }
+  const configNoComment = config.replace(/<!--[\s\S]*?-->/g, '');
+  for (const s of ['@mipmap/ic_launcher"', '@mipmap/ic_launcher_round"',
+                   '@mipmap/ic_launcher_foreground', '@mipmap/ic_launcher_background',
+                   '/ic_launcher.png', '/ic_launcher_round.png',
+                   '/ic_launcher_foreground.png', '/ic_launcher_background.png',
+                   'mipmap-anydpi-v26/ic_launcher.xml',
                    'mipmap-anydpi-v26/ic_launcher_round.xml'])
-    if (!config.includes(s)) { console.error('config.xml sem roundIcon:', s); process.exit(1); }
-  const roundXml = readFileSync('res/android/icon_round.xml', 'utf8');
-  for (const s of ['<adaptive-icon', '@mipmap/ic_launcher_foreground', '@mipmap/ic_launcher_background'])
-    if (!roundXml.includes(s)) { console.error('icon_round.xml sem', s); process.exit(1); }
+    if (configNoComment.includes(s)) { console.error('config.xml voltou ao nome antigo:', s); process.exit(1); }
+  for (const f of ['res/android/icon_round.xml', 'res/android/icon_kmz.xml']) {
+    const xml = readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    for (const s of ['<adaptive-icon', '@mipmap/ic_launcher_kmz_foreground', '@mipmap/ic_launcher_kmz_background'])
+      if (!xml.includes(s)) { console.error(f, 'sem', s); process.exit(1); }
+    for (const s of ['@mipmap/ic_launcher_foreground', '@mipmap/ic_launcher_background'])
+      if (xml.includes(s)) { console.error(f, 'referencia antiga:', s); process.exit(1); }
+  }
 }
 
 console.log('check estático OK');

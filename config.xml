@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<widget id="com.kmz.treino" version="0.4.3" android-versionCode="10000" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0" xmlns:android="http://schemas.android.com/apk/res/android">
+<widget id="com.kmz.treino" version="0.4.4" android-versionCode="10000" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0" xmlns:android="http://schemas.android.com/apk/res/android">
     <name>Treino KMZ</name>
     <description>Treinos sugeridos A-D por objetivo ou treino próprio, registro rápido de séries, carga, descanso, água e peso. Offline, sem conta.</description>
     <author email="kmzsuportt1@gmail.com">Kauã Mazur dos Reis (KMZ)</author>
@@ -15,28 +15,52 @@
     <icon src="www/icon.svg" />
     <platform name="android">
         <preference name="AndroidWindowSplashScreenAnimatedIcon" value="www/icon.svg" />
-        <!-- Ícone do launcher completo: src = legacy (pré-API 26),
-             foreground/background = adaptativo (API 26+, o que o launcher
-             moderno mostra; sem isso ele cai no legacy e pode mostrar o
-             ícone antigo/mascarado), ic_launcher_round = redondo.
-             PNGs foreground/background/round são gerados de
-             res/android/icon-data.json pelo check (npm run check) antes do
-             cordova prepare; os legacy vêm do icon.svg no workflow. -->
+        <!-- Ícone do launcher com nome novo ic_launcher_kmz (0.4.4): o nome
+             antigo ic_launcher ficava em cache no launcher e o ícone novo
+             não aparecia mesmo com APK/versionCode novos. Os <icon> abaixo
+             alimentam o Cordova (que só gera ic_launcher*), mas quem o
+             manifesto usa é ic_launcher_kmz/_round, materializado pelos
+             <resource-file> seguintes (legacy, round, foreground e
+             background por densidade + adaptativos anydpi-v26). O workflow
+             apaga os ic_launcher* gerados após o prepare e confere que só
+             ic_launcher_kmz* resta no APK. PNGs foreground/background/round
+             são gerados de res/android/icon-data.json pelo check
+             (npm run check) antes do prepare; os legacy vêm do icon.svg
+             no workflow. -->
         <icon density="ldpi" src="res/android/icon-36-ldpi.png" foreground="res/android/icon-foreground-81-ldpi.png" background="res/android/icon-background-81-ldpi.png" />
         <icon density="mdpi" src="res/android/icon-48-mdpi.png" foreground="res/android/icon-foreground-108-mdpi.png" background="res/android/icon-background-108-mdpi.png" />
         <icon density="hdpi" src="res/android/icon-72-hdpi.png" foreground="res/android/icon-foreground-162-hdpi.png" background="res/android/icon-background-162-hdpi.png" />
         <icon density="xhdpi" src="res/android/icon-96-xhdpi.png" foreground="res/android/icon-foreground-216-xhdpi.png" background="res/android/icon-background-216-xhdpi.png" />
         <icon density="xxhdpi" src="res/android/icon-144-xxhdpi.png" foreground="res/android/icon-foreground-324-xxhdpi.png" background="res/android/icon-background-324-xxhdpi.png" />
         <icon density="xxxhdpi" src="res/android/icon-192-xxxhdpi.png" foreground="res/android/icon-foreground-432-xxxhdpi.png" background="res/android/icon-background-432-xxxhdpi.png" />
-        <resource-file src="res/android/icon-round-36-ldpi.png" target="app/src/main/res/mipmap-ldpi/ic_launcher_round.png" />
-        <resource-file src="res/android/icon-round-48-mdpi.png" target="app/src/main/res/mipmap-mdpi/ic_launcher_round.png" />
-        <resource-file src="res/android/icon-round-72-hdpi.png" target="app/src/main/res/mipmap-hdpi/ic_launcher_round.png" />
-        <resource-file src="res/android/icon-round-96-xhdpi.png" target="app/src/main/res/mipmap-xhdpi/ic_launcher_round.png" />
-        <resource-file src="res/android/icon-round-144-xxhdpi.png" target="app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png" />
-        <resource-file src="res/android/icon-round-192-xxxhdpi.png" target="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" />
-        <resource-file src="res/android/icon_round.xml" target="app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml" />
+        <resource-file src="res/android/icon-36-ldpi.png" target="app/src/main/res/mipmap-ldpi/ic_launcher_kmz.png" />
+        <resource-file src="res/android/icon-round-36-ldpi.png" target="app/src/main/res/mipmap-ldpi/ic_launcher_kmz_round.png" />
+        <resource-file src="res/android/icon-foreground-81-ldpi.png" target="app/src/main/res/mipmap-ldpi-v26/ic_launcher_kmz_foreground.png" />
+        <resource-file src="res/android/icon-background-81-ldpi.png" target="app/src/main/res/mipmap-ldpi-v26/ic_launcher_kmz_background.png" />
+        <resource-file src="res/android/icon-48-mdpi.png" target="app/src/main/res/mipmap-mdpi/ic_launcher_kmz.png" />
+        <resource-file src="res/android/icon-round-48-mdpi.png" target="app/src/main/res/mipmap-mdpi/ic_launcher_kmz_round.png" />
+        <resource-file src="res/android/icon-foreground-108-mdpi.png" target="app/src/main/res/mipmap-mdpi-v26/ic_launcher_kmz_foreground.png" />
+        <resource-file src="res/android/icon-background-108-mdpi.png" target="app/src/main/res/mipmap-mdpi-v26/ic_launcher_kmz_background.png" />
+        <resource-file src="res/android/icon-72-hdpi.png" target="app/src/main/res/mipmap-hdpi/ic_launcher_kmz.png" />
+        <resource-file src="res/android/icon-round-72-hdpi.png" target="app/src/main/res/mipmap-hdpi/ic_launcher_kmz_round.png" />
+        <resource-file src="res/android/icon-foreground-162-hdpi.png" target="app/src/main/res/mipmap-hdpi-v26/ic_launcher_kmz_foreground.png" />
+        <resource-file src="res/android/icon-background-162-hdpi.png" target="app/src/main/res/mipmap-hdpi-v26/ic_launcher_kmz_background.png" />
+        <resource-file src="res/android/icon-96-xhdpi.png" target="app/src/main/res/mipmap-xhdpi/ic_launcher_kmz.png" />
+        <resource-file src="res/android/icon-round-96-xhdpi.png" target="app/src/main/res/mipmap-xhdpi/ic_launcher_kmz_round.png" />
+        <resource-file src="res/android/icon-foreground-216-xhdpi.png" target="app/src/main/res/mipmap-xhdpi-v26/ic_launcher_kmz_foreground.png" />
+        <resource-file src="res/android/icon-background-216-xhdpi.png" target="app/src/main/res/mipmap-xhdpi-v26/ic_launcher_kmz_background.png" />
+        <resource-file src="res/android/icon-144-xxhdpi.png" target="app/src/main/res/mipmap-xxhdpi/ic_launcher_kmz.png" />
+        <resource-file src="res/android/icon-round-144-xxhdpi.png" target="app/src/main/res/mipmap-xxhdpi/ic_launcher_kmz_round.png" />
+        <resource-file src="res/android/icon-foreground-324-xxhdpi.png" target="app/src/main/res/mipmap-xxhdpi-v26/ic_launcher_kmz_foreground.png" />
+        <resource-file src="res/android/icon-background-324-xxhdpi.png" target="app/src/main/res/mipmap-xxhdpi-v26/ic_launcher_kmz_background.png" />
+        <resource-file src="res/android/icon-192-xxxhdpi.png" target="app/src/main/res/mipmap-xxxhdpi/ic_launcher_kmz.png" />
+        <resource-file src="res/android/icon-round-192-xxxhdpi.png" target="app/src/main/res/mipmap-xxxhdpi/ic_launcher_kmz_round.png" />
+        <resource-file src="res/android/icon-foreground-432-xxxhdpi.png" target="app/src/main/res/mipmap-xxxhdpi-v26/ic_launcher_kmz_foreground.png" />
+        <resource-file src="res/android/icon-background-432-xxxhdpi.png" target="app/src/main/res/mipmap-xxxhdpi-v26/ic_launcher_kmz_background.png" />
+        <resource-file src="res/android/icon_kmz.xml" target="app/src/main/res/mipmap-anydpi-v26/ic_launcher_kmz.xml" />
+        <resource-file src="res/android/icon_round.xml" target="app/src/main/res/mipmap-anydpi-v26/ic_launcher_kmz_round.xml" />
         <edit-config file="app/src/main/AndroidManifest.xml" mode="merge" target="/manifest/application">
-            <application android:roundIcon="@mipmap/ic_launcher_round" />
+            <application android:icon="@mipmap/ic_launcher_kmz" android:roundIcon="@mipmap/ic_launcher_kmz_round" />
         </edit-config>
     </platform>
     <plugin name="com.kmz.systembars" spec="./plugins/kmz-system-bars" />

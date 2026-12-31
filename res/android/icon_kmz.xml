@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone adaptativo ic_launcher_kmz (API 26+): foreground/background
+     por densidade em mipmap-<densidade>-v26, declarados como
+     <resource-file> no config.xml. Nome novo p/ furar o cache do
+     launcher preso no ic_launcher antigo. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_kmz_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_kmz_foreground" />
+</adaptive-icon>
